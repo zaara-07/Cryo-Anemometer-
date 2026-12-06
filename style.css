@@ -151,9 +151,7 @@ body {
 
 .canvas-wrapper {
   position: relative;
-  width: 100%;
-  max-width: 1120px;
-  max-height: 100%;
+  width: min(100%, 1120px, calc((100dvh - 76px) * 16 / 9));
   aspect-ratio: 16 / 9;
   border-radius: 16px;
   overflow: hidden;
@@ -381,6 +379,10 @@ kbd {
   #app {
     padding: 6px;
     gap: 6px;
+  }
+
+  .canvas-wrapper {
+    width: min(100%, calc((100dvh - 144px) * 16 / 9));
   }
 
   .hud-pill {
