@@ -33,6 +33,7 @@ export class StoryTutorialController {
     this.iceBlockage = 1;
 
     this.gaugeWind = 21.0;
+    this.gaugeDisplayWind = 21.0;
 
     this.fractureMode = 'idle'; // 'idle' | 'fall' | 'safe'
     this.fractureTimer = 0;
@@ -152,6 +153,7 @@ export class StoryTutorialController {
     this.valveOpen = false;
     this.iceBlockage = 1;
     this.gaugeWind = 21.0;
+    this.gaugeDisplayWind = 21.0;
     this.fractureMode = 'idle';
     this.fractureTimer = 0;
     this.empTimer = 1.2;
@@ -292,9 +294,13 @@ export class StoryTutorialController {
         ? (this.iceBlockage < 0.15 ? 'VALVE OPEN • PIPE CLEAR' : 'MELTING ICE...')
         : 'VALVE CLOSED • ICE FORMING';
     } else if (this.step === 3) {
-      const safe = this.gaugeWind >= 8 && this.gaugeWind <= 16;
-      const zone = this.gaugeWind < 8 ? 'LOW' : safe ? 'SAFE ZONE' : 'DANGER';
-      this.statusEl.textContent = `${this.gaugeWind.toFixed(1)} m/s • ${zone}`;
+      this.gaugeDisplayWind += (this.gaugeWind - this.gaugeDisplayWind) * Math.min(1, 9 * dt);
+      const pct = Math.round((this.gaugeWind / 24) * 100);
+      let zone = 'LOW WIND (BLUE)';
+      if (pct >= 42 && pct <= 67) zone = 'TARGET OK (GREEN)';
+      else if ((pct >= 28 && pct < 42) || (pct > 67 && pct <= 78)) zone = 'ALMOST (YELLOW)';
+      else if (pct > 78) zone = 'DANGER (RED)';
+      this.statusEl.textContent = `${pct}% • ${zone}`;
     } else if (this.step === 4) {
       if (this.fractureMode !== 'idle') {
         this.fractureTimer += dt;
@@ -504,11 +510,13 @@ export class StoryTutorialController {
       ctx.stroke();
     };
 
-    drawArc(0, 0.33, '#38bdf8'); // Low
-    drawArc(0.33, 0.67, '#2dd4bf'); // Safe 8-16
-    drawArc(0.67, 1.0, '#fb7185'); // Danger
+    drawArc(0, 0.28, '#38bdf8'); // Blue: Low
+    drawArc(0.28, 0.42, '#facc15'); // Yellow: Almost
+    drawArc(0.42, 0.67, '#22c55e'); // Green: Target
+    drawArc(0.67, 0.78, '#facc15'); // Yellow: Almost
+    drawArc(0.78, 1.0, '#ef4444'); // Red: Danger
 
-    const frac = Math.max(0, Math.min(1, this.gaugeWind / 24));
+    const frac = Math.max(0, Math.min(1, this.gaugeDisplayWind / 24));
     const angle = Math.PI + frac * Math.PI;
     ctx.strokeStyle = '#f8fafc';
     ctx.lineWidth = 3.5;
@@ -631,7 +639,9 @@ export class UIManager {
     this.hud = document.getElementById('hud');
     this.hudLevel = document.getElementById('hud-level');
     this.hudCores = document.getElementById('hud-cores');
+    this.hudTowers = document.getElementById('hud-towers');
     this.hudWind = document.getElementById('hud-wind');
+    this.hudWindBar = document.getElementById('hud-wind-bar');
     this.hudLives = document.getElementById('hud-lives');
     this.hudDashBar = document.getElementById('hud-dash-bar');
 
@@ -884,12 +894,31 @@ export class UIManager {
     this.equipTargetName.textContent = isEngaged ? `${text} [ENGAGED]` : text;
   }
 
-  updateHUD({ levelIndex, totalLevels, cores, totalCores, windSpeed, lives, dashCharge }) {
+  updateHUD({
+    levelIndex,
+    totalLevels,
+    cores,
+    totalCores,
+    balancedTowers = 0,
+    totalTowers = 0,
+    windPercent = 0,
+    windColor = '#38bdf8',
+    lives,
+    dashCharge,
+  }) {
     const padNum = String(levelIndex + 1).padStart(2, '0');
     const padTot = String(totalLevels).padStart(2, '0');
     this.hudLevel.textContent = `${padNum} / ${padTot}`;
     this.hudCores.textContent = `${cores} / ${totalCores}`;
-    this.hudWind.textContent = `${windSpeed.toFixed(1)} m/s`;
+    if (this.hudTowers) {
+      this.hudTowers.textContent = `${balancedTowers} / ${totalTowers}`;
+    }
+    this.hudWind.textContent = `${Math.round(windPercent)}%`;
+    this.hudWind.style.color = windColor;
+    if (this.hudWindBar) {
+      this.hudWindBar.style.width = `${Math.max(0, Math.min(100, windPercent))}%`;
+      this.hudWindBar.style.background = windColor;
+    }
     this.hudLives.textContent = String(lives);
     this.hudDashBar.style.width = `${Math.round(dashCharge * 100)}%`;
   }

@@ -32,18 +32,19 @@ export const LEVEL_DEFINITIONS = [
       { x: 1170, y: 170, w: 110, h: 260, forceX: 160, forceY: -1500, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r1a', label: 'ROTOR-1', x: 230, y: 446, rotorAngle: 255, windDirection: 180, windStrength: 1.0, windResistance: 0.15 },
-      { id: 'r1b', label: 'ROTOR-2', x: 1075, y: 236, rotorAngle: 75, windDirection: 0, windStrength: 1.1, windResistance: 0.15 },
+      { id: 'r1a', label: 'ROTOR-1', x: 225, y: 446, rotorAngle: 255, windDirection: 180, windStrength: 1.15, windResistance: 0.15 },
+      { id: 'r1b', label: 'ROTOR-2', x: 1085, y: 236, rotorAngle: 80, windDirection: 0, windStrength: 1.18, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v1', label: 'VALVE-1', x: 590, y: 408, openness: 0.8 },
+      { id: 'v1a', label: 'VALVE-1', x: 590, y: 408, openness: 0.85 },
+      { id: 'v1b', label: 'VALVE-2', x: 1030, y: 248, openness: 0.85 },
     ],
     towers: [
-      { id: 't1a', label: 'TOWER-1', x: 295, y: 396, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 85 },
-      { id: 't1b', label: 'TOWER-2', x: 1118, y: 186, rotorIndex: 1, valveIndex: null, targetMin: 65, targetMax: 90 },
+      { id: 't1a', label: 'TOWER-1', x: 292, y: 388, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
+      { id: 't1b', label: 'TOWER-2', x: 1116, y: 178, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
     ],
     switches: [
-      { id: 's1', label: 'AUX-SW', x: 1005, y: 236, active: false },
+      { id: 's1', label: 'AUX-SW', x: 970, y: 236, active: false },
     ],
     spikes: [
       { x: 520, y: 410, w: 42, h: 20, orientation: 'up' },
@@ -78,15 +79,16 @@ export const LEVEL_DEFINITIONS = [
       { x: 1330, y: 150, w: 120, h: 300, forceX: 120, forceY: -1820, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r2a', label: 'ROTOR-1', x: 180, y: 436, rotorAngle: 235, windDirection: 160, windStrength: 1.0, windResistance: 0.15 },
-      { id: 'r2b', label: 'ROTOR-2', x: 1190, y: 356, rotorAngle: 115, windDirection: 45, windStrength: 1.05, windResistance: 0.15 },
+      { id: 'r2a', label: 'ROTOR-1', x: 175, y: 436, rotorAngle: 235, windDirection: 160, windStrength: 1.14, windResistance: 0.15 },
+      { id: 'r2b', label: 'ROTOR-2', x: 1190, y: 356, rotorAngle: 120, windDirection: 45, windStrength: 1.15, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v2', label: 'VALVE-2', x: 1295, y: 368, openness: 0.85 },
+      { id: 'v2a', label: 'VALVE-1', x: 380, y: 398, openness: 0.85 },
+      { id: 'v2b', label: 'VALVE-2', x: 1295, y: 368, openness: 0.85 },
     ],
     towers: [
-      { id: 't2a', label: 'TOWER-1', x: 235, y: 386, rotorIndex: 0, valveIndex: null, targetMin: 65, targetMax: 85 },
-      { id: 't2b', label: 'TOWER-2', x: 1700, y: 276, rotorIndex: 1, valveIndex: 0, targetMin: 60, targetMax: 85 },
+      { id: 't2a', label: 'TOWER-1', x: 230, y: 378, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
+      { id: 't2b', label: 'TOWER-2', x: 1695, y: 268, rotorIndex: 1, valveIndex: 1, targetMin: 58, targetMax: 80 },
     ],
     switches: [],
     spikes: [
@@ -128,15 +130,16 @@ export const LEVEL_DEFINITIONS = [
       { x: 1500, y: 140, w: 100, h: 340, forceX: 160, forceY: -1760, pulsing: true, period: 3.0, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r3a', label: 'ROTOR-1', x: 165, y: 456, rotorAngle: 100, windDirection: 20, windStrength: 1.1, windResistance: 0.15 },
-      { id: 'r3b', label: 'ROTOR-2', x: 1365, y: 216, rotorAngle: 240, windDirection: 315, windStrength: 1.05, windResistance: 0.15 },
+      { id: 'r3a', label: 'ROTOR-1', x: 160, y: 456, rotorAngle: 100, windDirection: 20, windStrength: 1.16, windResistance: 0.15 },
+      { id: 'r3b', label: 'ROTOR-2', x: 1365, y: 216, rotorAngle: 240, windDirection: 315, windStrength: 1.14, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v3', label: 'VALVE-3', x: 1445, y: 228, openness: 0.85 },
+      { id: 'v3a', label: 'VALVE-1', x: 355, y: 408, openness: 0.85 },
+      { id: 'v3b', label: 'VALVE-2', x: 1445, y: 228, openness: 0.85 },
     ],
     towers: [
-      { id: 't3a', label: 'TOWER-1', x: 215, y: 406, rotorIndex: 0, valveIndex: null, targetMin: 60, targetMax: 85 },
-      { id: 't3b', label: 'TOWER-2', x: 1860, y: 296, rotorIndex: 1, valveIndex: 0, targetMin: 60, targetMax: 85 },
+      { id: 't3a', label: 'TOWER-1', x: 210, y: 398, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 80 },
+      { id: 't3b', label: 'TOWER-2', x: 1855, y: 288, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
     ],
     switches: [
       { id: 's3', label: 'EMP-OFF', x: 1085, y: 306, active: false, targetEmpIndex: 0 },
@@ -185,17 +188,19 @@ export const LEVEL_DEFINITIONS = [
       { x: 1700, y: 150, w: 110, h: 360, forceX: 260, forceY: -1800, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r4a', label: 'ROTOR-1', x: 155, y: 466, rotorAngle: 115, windDirection: 200, windStrength: 1.15, windResistance: 0.18 },
-      { id: 'r4b', label: 'ROTOR-2', x: 910, y: 406, rotorAngle: 170, windDirection: 90, windStrength: 1.0, windResistance: 0.15 },
-      { id: 'r4c', label: 'ROTOR-3', x: 1390, y: 206, rotorAngle: 130, windDirection: 45, windStrength: 1.05, windResistance: 0.15 },
+      { id: 'r4a', label: 'ROTOR-1', x: 150, y: 466, rotorAngle: 115, windDirection: 200, windStrength: 1.18, windResistance: 0.16 },
+      { id: 'r4b', label: 'ROTOR-2', x: 910, y: 406, rotorAngle: 170, windDirection: 90, windStrength: 1.12, windResistance: 0.15 },
+      { id: 'r4c', label: 'ROTOR-3', x: 1390, y: 206, rotorAngle: 130, windDirection: 45, windStrength: 1.15, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v4', label: 'VALVE-4', x: 1300, y: 218, openness: 0.85 },
+      { id: 'v4a', label: 'VALVE-1', x: 565, y: 348, openness: 0.85 },
+      { id: 'v4b', label: 'VALVE-2', x: 1810, y: 388, openness: 0.85 },
+      { id: 'v4c', label: 'VALVE-3', x: 1300, y: 218, openness: 0.85 },
     ],
     towers: [
-      { id: 't4a', label: 'TOWER-1', x: 205, y: 416, rotorIndex: 0, valveIndex: null, targetMin: 60, targetMax: 85 },
-      { id: 't4b', label: 'TOWER-2', x: 920, y: 356, rotorIndex: 1, valveIndex: null, targetMin: 65, targetMax: 85 },
-      { id: 't4c', label: 'TOWER-3', x: 2020, y: 276, rotorIndex: 2, valveIndex: 0, targetMin: 55, targetMax: 80 },
+      { id: 't4a', label: 'TOWER-1', x: 200, y: 408, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 82 },
+      { id: 't4b', label: 'TOWER-2', x: 920, y: 348, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
+      { id: 't4c', label: 'TOWER-3', x: 2015, y: 268, rotorIndex: 2, valveIndex: 2, targetMin: 55, targetMax: 78 },
     ],
     switches: [
       { id: 's4', label: 'EMP-OFF', x: 815, y: 406, active: false, targetEmpIndex: 0 },
@@ -248,17 +253,19 @@ export const LEVEL_DEFINITIONS = [
       { x: 1890, y: 140, w: 110, h: 380, forceX: 240, forceY: -1850, pulsing: true, period: 2.8 },
     ],
     rotors: [
-      { id: 'r5a', label: 'ROTOR-1', x: 155, y: 486, rotorAngle: 80, windDirection: 350, windStrength: 1.15, windResistance: 0.2 },
-      { id: 'r5b', label: 'ROTOR-2', x: 770, y: 246, rotorAngle: 45, windDirection: 135, windStrength: 1.1, windResistance: 0.18 },
-      { id: 'r5c', label: 'ROTOR-3', x: 1345, y: 226, rotorAngle: 190, windDirection: 270, windStrength: 1.05, windResistance: 0.15 },
+      { id: 'r5a', label: 'ROTOR-1', x: 150, y: 486, rotorAngle: 80, windDirection: 350, windStrength: 1.2, windResistance: 0.18 },
+      { id: 'r5b', label: 'ROTOR-2', x: 770, y: 246, rotorAngle: 45, windDirection: 135, windStrength: 1.16, windResistance: 0.16 },
+      { id: 'r5c', label: 'ROTOR-3', x: 1345, y: 226, rotorAngle: 190, windDirection: 270, windStrength: 1.14, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v5', label: 'VALVE-5', x: 855, y: 258, openness: 0.85 },
+      { id: 'v5a', label: 'VALVE-1', x: 335, y: 428, openness: 0.85 },
+      { id: 'v5b', label: 'VALVE-2', x: 855, y: 258, openness: 0.85 },
+      { id: 'v5c', label: 'VALVE-3', x: 1845, y: 288, openness: 0.85 },
     ],
     towers: [
-      { id: 't5a', label: 'TOWER-1', x: 198, y: 436, rotorIndex: 0, valveIndex: null, targetMin: 60, targetMax: 85 },
-      { id: 't5b', label: 'TOWER-2', x: 1740, y: 226, rotorIndex: 1, valveIndex: 0, targetMin: 55, targetMax: 80 },
-      { id: 't5c', label: 'TOWER-3', x: 2210, y: 266, rotorIndex: 2, valveIndex: null, targetMin: 65, targetMax: 88 },
+      { id: 't5a', label: 'TOWER-1', x: 194, y: 428, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 82 },
+      { id: 't5b', label: 'TOWER-2', x: 1735, y: 218, rotorIndex: 1, valveIndex: 1, targetMin: 55, targetMax: 80 },
+      { id: 't5c', label: 'TOWER-3', x: 2205, y: 258, rotorIndex: 2, valveIndex: 2, targetMin: 60, targetMax: 84 },
     ],
     switches: [
       { id: 's5', label: 'EMP-OFF', x: 1245, y: 226, active: false, targetEmpIndex: 0 },
@@ -366,7 +373,6 @@ export class Level {
       if (wz.controlledBy) {
         const { type, index } = wz.controlledBy;
         if (type === 'rotor' && this.rotors[index]) {
-          // Keep minimum 0.55 lift so traversal stays fair while rewarding alignment
           wz.powerScale = Math.max(0.55, this.rotors[index].currentWindRatio);
         } else if (type === 'valve' && this.valves[index]) {
           wz.powerScale = Math.max(0.45, this.valves[index].openness);
@@ -387,7 +393,10 @@ export class Level {
   draw(ctx, interactionState = {}) {
     const { nearest = null, hovered = null, engaged = null } = interactionState;
     for (const wz of this.windZones) wz.draw(ctx);
-    for (const t of this.towers) t.drawConduit(ctx, this.rotors[t.rotorIndex]);
+    for (const t of this.towers) {
+      const valve = t.valveIndex !== null ? this.valves[t.valveIndex] : null;
+      t.drawConduit(ctx, this.rotors[t.rotorIndex], valve);
+    }
     for (const plat of this.platforms) plat.draw(ctx);
     for (const t of this.towers) t.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);

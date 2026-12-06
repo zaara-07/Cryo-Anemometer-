@@ -114,6 +114,12 @@ body {
   transition: width 0.08s linear;
 }
 
+.wind-meter-fill {
+  width: 0%;
+  background: #38bdf8;
+  transition: width 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease;
+}
+
 .icon-btn {
   width: 34px;
   height: 34px;

@@ -1220,8 +1220,8 @@ export class CupRotor {
 }
 
 /**
- * Anemometer tower connected to a CupRotor (and optional FrostValve).
- * Displays deterministic wind speed % and balanced target range.
+ * Anemometer tower connected to a CupRotor and FrostValve.
+ * Contains a smooth animated wind-speed meter, connection indicators, and 4-color status feedback.
  */
 export class AnemometerTower {
   constructor({
@@ -1230,36 +1230,68 @@ export class AnemometerTower {
     x,
     y,
     rotorIndex = 0,
-    valveIndex = null,
+    valveIndex = 0,
     targetMin = 55,
-    targetMax = 85,
+    targetMax = 80,
   }) {
     this.id = id;
     this.label = label;
     this.x = x;
     this.y = y;
-    this.w = 40;
-    this.h = 84;
+    this.w = 48;
+    this.h = 92;
     this.rotorIndex = rotorIndex;
     this.valveIndex = valveIndex;
     this.targetMin = targetMin;
     this.targetMax = targetMax;
 
     this.windPercent = 0;
+    this.displayPercent = 0;
     this.windRatio = 0;
     this.alignment = 0;
     this.isBalanced = false;
+    this.rotorConnected = false;
+    this.valveConnected = false;
+    this.valveOpenness = 0;
     this.spinAngle = 0;
     this.flowPhase = 0;
   }
 
+  /**
+   * Returns color-coded gauge status:
+   * - Blue: Low wind
+   * - Yellow: Almost balanced
+   * - Green: Correct target reached
+   * - Red: Dangerous or unstable
+   */
+  getIndicatorState() {
+    const pct = this.windPercent;
+    if (pct >= this.targetMin && pct <= this.targetMax) {
+      return { key: 'green', color: '#22c55e', label: 'TARGET OK' };
+    }
+    if (
+      (pct >= Math.max(0, this.targetMin - 15) && pct < this.targetMin) ||
+      (pct > this.targetMax && pct <= Math.min(100, this.targetMax + 8))
+    ) {
+      return { key: 'yellow', color: '#facc15', label: 'ALMOST' };
+    }
+    if (pct > this.targetMax + 8) {
+      return { key: 'red', color: '#ef4444', label: 'DANGER' };
+    }
+    return { key: 'blue', color: '#38bdf8', label: 'LOW WIND' };
+  }
+
   update(dt, rotor, valve = null) {
+    this.rotorConnected = Boolean(rotor);
+    this.valveConnected = Boolean(valve);
+    this.valveOpenness = valve ? valve.openness : 1;
+
     if (rotor) {
       const res = calculateWindSystem({
         rotorAngle: rotor.rotorAngle,
         windDirection: rotor.windDirection,
         windStrength: rotor.windStrength,
-        valveOpening: valve ? valve.openness : 1,
+        valveOpening: this.valveOpenness,
         windResistance: rotor.windResistance,
       });
       this.windPercent = res.windPercent;
@@ -1269,75 +1301,123 @@ export class AnemometerTower {
       rotor.currentWindPercent = res.windPercent;
     }
 
+    // Smooth gauge animation interpolation
+    this.displayPercent = lerp(this.displayPercent, this.windPercent, clamp(8.5 * dt, 0, 1));
     this.isBalanced = this.windPercent >= this.targetMin && this.windPercent <= this.targetMax;
-    this.spinAngle += (0.8 + this.windRatio * 9.5) * dt;
-    this.flowPhase = (this.flowPhase + (0.25 + this.windRatio * 1.4) * dt) % 1;
+    this.spinAngle += (0.8 + (this.displayPercent / 100) * 9.5) * dt;
+    this.flowPhase = (this.flowPhase + (0.25 + (this.displayPercent / 100) * 1.45) * dt) % 1;
   }
 
-  drawConduit(ctx, rotor) {
-    if (!rotor) return;
+  drawConduit(ctx, rotor, valve = null) {
     const tx = this.x + this.w * 0.5;
     const ty = this.y + this.h - 14;
+    const state = this.getIndicatorState();
 
-    ctx.save();
-    ctx.strokeStyle = this.isBalanced
-      ? 'rgba(94, 234, 212, 0.35)'
-      : 'rgba(56, 189, 248, 0.22)';
-    ctx.lineWidth = 4;
-    ctx.setLineDash([7, 7]);
-    ctx.beginPath();
-    ctx.moveTo(rotor.x, rotor.y + 18);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Animated airflow pulse along conduit
-    if (this.windRatio > 0.05) {
-      const px = lerp(rotor.x, tx, this.flowPhase);
-      const py = lerp(rotor.y + 18, ty, this.flowPhase);
-      ctx.fillStyle = this.isBalanced ? '#5eead4' : '#38bdf8';
+    const drawLink = (srcX, srcY, activeFlow) => {
+      ctx.save();
+      ctx.strokeStyle = activeFlow ? `${state.color}66` : 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([6, 6]);
       ctx.beginPath();
-      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+      ctx.moveTo(srcX, srcY);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (activeFlow && this.displayPercent > 4) {
+        const px = lerp(srcX, tx, this.flowPhase);
+        const py = lerp(srcY, ty, this.flowPhase);
+        ctx.fillStyle = state.color;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    if (rotor) drawLink(rotor.x, rotor.y + 18, this.alignment > 0.05);
+    if (valve) drawLink(valve.x, valve.y + 14, valve.openness > 0.05);
   }
 
   draw(ctx) {
     const cx = this.x + this.w * 0.5;
-    const topY = this.y + 14;
-    const barX = this.x + 12;
-    const barY = this.y + 26;
+    const topY = this.y + 12;
+    const dialCx = cx;
+    const dialCy = this.y + 38;
+    const dialR = 14;
+    const barX = this.x + 16;
+    const barY = this.y + 48;
     const barW = 16;
-    const barH = this.h - 34;
+    const barH = this.h - 62;
+    const state = this.getIndicatorState();
 
     ctx.save();
 
     // Tower housing
     ctx.fillStyle = '#091a2e';
-    ctx.strokeStyle = this.isBalanced ? '#5eead4' : '#38bdf8';
+    ctx.strokeStyle = state.color;
     ctx.lineWidth = 2;
     ctx.fillRect(this.x + 6, this.y + 20, this.w - 12, this.h - 20);
     ctx.strokeRect(this.x + 6, this.y + 20, this.w - 12, this.h - 20);
 
-    // Wind percentage gauge track
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    // Smooth semicircular wind-speed gauge dial (Blue / Yellow / Green / Red)
+    const drawArc = (startPct, endPct, color) => {
+      const a0 = Math.PI + (clamp(startPct, 0, 100) / 100) * Math.PI;
+      const a1 = Math.PI + (clamp(endPct, 0, 100) / 100) * Math.PI;
+      if (a1 <= a0) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(dialCx, dialCy, dialR, a0, a1);
+      ctx.stroke();
+    };
+
+    const yellowLow = Math.max(0, this.targetMin - 15);
+    const yellowHigh = Math.min(100, this.targetMax + 8);
+    drawArc(0, yellowLow, '#38bdf8');
+    drawArc(yellowLow, this.targetMin, '#facc15');
+    drawArc(this.targetMin, this.targetMax, '#22c55e');
+    drawArc(this.targetMax, yellowHigh, '#facc15');
+    drawArc(yellowHigh, 100, '#ef4444');
+
+    // Smooth animated dial needle
+    const needleAngle = Math.PI + (clamp(this.displayPercent, 0, 100) / 100) * Math.PI;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(dialCx, dialCy);
+    ctx.lineTo(
+      dialCx + Math.cos(needleAngle) * (dialR - 2),
+      dialCy + Math.sin(needleAngle) * (dialR - 2)
+    );
+    ctx.stroke();
+
+    // Vertical wind percentage meter track
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
     ctx.fillRect(barX, barY, barW, barH);
 
-    // Target balanced zone highlight on bar
+    // Target green zone highlight on bar
     const minY = barY + barH * (1 - this.targetMax / 100);
     const maxY = barY + barH * (1 - this.targetMin / 100);
-    ctx.fillStyle = 'rgba(45, 212, 191, 0.28)';
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
     ctx.fillRect(barX, minY, barW, maxY - minY);
 
-    // Current wind speed fill
-    const fillH = barH * (this.windPercent / 100);
-    ctx.fillStyle = this.isBalanced
-      ? '#5eead4'
-      : this.windPercent > this.targetMax
-        ? '#fb7185'
-        : '#38bdf8';
+    // Smooth animated meter fill
+    const fillH = barH * (clamp(this.displayPercent, 0, 100) / 100);
+    ctx.fillStyle = state.color;
     ctx.fillRect(barX + 2, barY + barH - fillH, barW - 4, fillH);
+
+    // Connection indicator LEDs at tower base (Rotor Link & Valve Link)
+    const ledY = this.y + this.h - 7;
+    ctx.fillStyle = this.rotorConnected && this.alignment > 0.05 ? '#22c55e' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(cx - 7, ledY, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = this.valveConnected && this.valveOpenness > 0.05 ? '#22c55e' : '#ef4444';
+    ctx.beginPath();
+    ctx.arc(cx + 7, ledY, 3, 0, Math.PI * 2);
+    ctx.fill();
 
     // Top spinning anemometer cups
     for (let i = 0; i < 3; i++) {
@@ -1351,24 +1431,19 @@ export class AnemometerTower {
       ctx.lineTo(rx, ry);
       ctx.stroke();
 
-      ctx.fillStyle = this.isBalanced ? '#5eead4' : '#38bdf8';
+      ctx.fillStyle = state.color;
       ctx.beginPath();
       ctx.arc(rx, ry, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Percentage & status labels
+    // Percentage & color-coded status labels
     ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.isBalanced ? '#5eead4' : '#e0f2fe';
-    ctx.fillText(`${this.windPercent}%`, cx, this.y - 4);
+    ctx.fillStyle = state.color;
+    ctx.fillText(`${Math.round(this.displayPercent)}%`, cx, this.y - 4);
     ctx.font = '700 9px monospace';
-    ctx.fillStyle = this.isBalanced ? '#5eead4' : '#94a3b8';
-    ctx.fillText(
-      this.isBalanced ? 'BALANCED' : `${this.targetMin}-${this.targetMax}%`,
-      cx,
-      this.y - 15
-    );
+    ctx.fillText(state.label, cx, this.y - 15);
 
     ctx.restore();
   }

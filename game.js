@@ -731,13 +731,36 @@ export class Game {
     }
   }
 
+  _getActiveTower() {
+    const ref = this.engagedEquipment || this.nearestEquipment || this.selectedEquipment;
+    if (ref) {
+      if (ref.kind === 'rotor') {
+        const idx = this.level.rotors.indexOf(ref);
+        const match = this.level.towers.find((t) => t.rotorIndex === idx);
+        if (match) return match;
+      } else if (ref.kind === 'valve') {
+        const idx = this.level.valves.indexOf(ref);
+        const match = this.level.towers.find((t) => t.valveIndex === idx);
+        if (match) return match;
+      }
+    }
+    return this.level.towers[0] || null;
+  }
+
   _syncHUD() {
+    const tower = this._getActiveTower();
+    const windPercent = tower ? Math.round(tower.displayPercent) : this.level.averageWindPercent;
+    const windColor = tower ? tower.getIndicatorState().color : '#38bdf8';
+
     this.ui.updateHUD({
       levelIndex: this.levelIndex,
       totalLevels: LEVEL_DEFINITIONS.length,
       cores: this.level.collectedCores,
       totalCores: this.level.totalCores,
-      windSpeed: this.player.localWindSpeed,
+      balancedTowers: this.level.balancedTowers,
+      totalTowers: this.level.totalTowers,
+      windPercent,
+      windColor,
       lives: this.player.lives,
       dashCharge: this.player.dashCharge,
     });
