@@ -1,4 +1,5 @@
 import {
+  AnemometerTower,
   BeaconGoal,
   CryoCore,
   CryoSpike,
@@ -31,13 +32,19 @@ export const LEVEL_DEFINITIONS = [
       { x: 1170, y: 170, w: 110, h: 260, forceX: 160, forceY: -1500, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r1', label: 'ROTOR-1', x: 245, y: 446, speed: 0.75 },
+      { id: 'r1a', label: 'ROTOR-1', x: 225, y: 446, rotorAngle: 255, windDirection: 180, windStrength: 1.15, windResistance: 0.15 },
+      { id: 'r1b', label: 'ROTOR-2', x: 1085, y: 236, rotorAngle: 80, windDirection: 0, windStrength: 1.18, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v1', label: 'VALVE-1', x: 590, y: 408, openness: 0.75 },
+      { id: 'v1a', label: 'VALVE-1', x: 590, y: 408, openness: 0.85 },
+      { id: 'v1b', label: 'VALVE-2', x: 1030, y: 248, openness: 0.85 },
+    ],
+    towers: [
+      { id: 't1a', label: 'TOWER-1', x: 292, y: 388, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
+      { id: 't1b', label: 'TOWER-2', x: 1116, y: 178, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
     ],
     switches: [
-      { id: 's1', label: 'AUX-SW', x: 1020, y: 236, active: false },
+      { id: 's1', label: 'AUX-SW', x: 970, y: 236, active: false },
     ],
     spikes: [
       { x: 520, y: 410, w: 42, h: 20, orientation: 'up' },
@@ -72,10 +79,16 @@ export const LEVEL_DEFINITIONS = [
       { x: 1330, y: 150, w: 120, h: 300, forceX: 120, forceY: -1820, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r2', label: 'ROTOR-2', x: 195, y: 436, speed: 0.7 },
+      { id: 'r2a', label: 'ROTOR-1', x: 175, y: 436, rotorAngle: 235, windDirection: 160, windStrength: 1.14, windResistance: 0.15 },
+      { id: 'r2b', label: 'ROTOR-2', x: 1190, y: 356, rotorAngle: 120, windDirection: 45, windStrength: 1.15, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v2', label: 'VALVE-2', x: 1295, y: 368, openness: 0.7 },
+      { id: 'v2a', label: 'VALVE-1', x: 380, y: 398, openness: 0.85 },
+      { id: 'v2b', label: 'VALVE-2', x: 1295, y: 368, openness: 0.85 },
+    ],
+    towers: [
+      { id: 't2a', label: 'TOWER-1', x: 230, y: 378, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
+      { id: 't2b', label: 'TOWER-2', x: 1695, y: 268, rotorIndex: 1, valveIndex: 1, targetMin: 58, targetMax: 80 },
     ],
     switches: [],
     spikes: [
@@ -117,10 +130,16 @@ export const LEVEL_DEFINITIONS = [
       { x: 1500, y: 140, w: 100, h: 340, forceX: 160, forceY: -1760, pulsing: true, period: 3.0, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r3', label: 'ROTOR-3', x: 185, y: 456, speed: 0.75 },
+      { id: 'r3a', label: 'ROTOR-1', x: 160, y: 456, rotorAngle: 100, windDirection: 20, windStrength: 1.16, windResistance: 0.15 },
+      { id: 'r3b', label: 'ROTOR-2', x: 1365, y: 216, rotorAngle: 240, windDirection: 315, windStrength: 1.14, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v3', label: 'VALVE-3', x: 1445, y: 228, openness: 0.75 },
+      { id: 'v3a', label: 'VALVE-1', x: 355, y: 408, openness: 0.85 },
+      { id: 'v3b', label: 'VALVE-2', x: 1445, y: 228, openness: 0.85 },
+    ],
+    towers: [
+      { id: 't3a', label: 'TOWER-1', x: 210, y: 398, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 80 },
+      { id: 't3b', label: 'TOWER-2', x: 1855, y: 288, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
     ],
     switches: [
       { id: 's3', label: 'EMP-OFF', x: 1085, y: 306, active: false, targetEmpIndex: 0 },
@@ -169,10 +188,19 @@ export const LEVEL_DEFINITIONS = [
       { x: 1700, y: 150, w: 110, h: 360, forceX: 260, forceY: -1800, controlledBy: { type: 'valve', index: 0 } },
     ],
     rotors: [
-      { id: 'r4', label: 'ROTOR-4', x: 175, y: 466, speed: 0.75 },
+      { id: 'r4a', label: 'ROTOR-1', x: 150, y: 466, rotorAngle: 115, windDirection: 200, windStrength: 1.18, windResistance: 0.16 },
+      { id: 'r4b', label: 'ROTOR-2', x: 910, y: 406, rotorAngle: 170, windDirection: 90, windStrength: 1.12, windResistance: 0.15 },
+      { id: 'r4c', label: 'ROTOR-3', x: 1390, y: 206, rotorAngle: 130, windDirection: 45, windStrength: 1.15, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v4', label: 'VALVE-4', x: 1300, y: 218, openness: 0.75 },
+      { id: 'v4a', label: 'VALVE-1', x: 565, y: 348, openness: 0.85 },
+      { id: 'v4b', label: 'VALVE-2', x: 1810, y: 388, openness: 0.85 },
+      { id: 'v4c', label: 'VALVE-3', x: 1300, y: 218, openness: 0.85 },
+    ],
+    towers: [
+      { id: 't4a', label: 'TOWER-1', x: 200, y: 408, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 82 },
+      { id: 't4b', label: 'TOWER-2', x: 920, y: 348, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
+      { id: 't4c', label: 'TOWER-3', x: 2015, y: 268, rotorIndex: 2, valveIndex: 2, targetMin: 55, targetMax: 78 },
     ],
     switches: [
       { id: 's4', label: 'EMP-OFF', x: 815, y: 406, active: false, targetEmpIndex: 0 },
@@ -225,10 +253,19 @@ export const LEVEL_DEFINITIONS = [
       { x: 1890, y: 140, w: 110, h: 380, forceX: 240, forceY: -1850, pulsing: true, period: 2.8 },
     ],
     rotors: [
-      { id: 'r5', label: 'ROTOR-5', x: 175, y: 486, speed: 0.8 },
+      { id: 'r5a', label: 'ROTOR-1', x: 150, y: 486, rotorAngle: 80, windDirection: 350, windStrength: 1.2, windResistance: 0.18 },
+      { id: 'r5b', label: 'ROTOR-2', x: 770, y: 246, rotorAngle: 45, windDirection: 135, windStrength: 1.16, windResistance: 0.16 },
+      { id: 'r5c', label: 'ROTOR-3', x: 1345, y: 226, rotorAngle: 190, windDirection: 270, windStrength: 1.14, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v5', label: 'VALVE-5', x: 855, y: 258, openness: 0.75 },
+      { id: 'v5a', label: 'VALVE-1', x: 335, y: 428, openness: 0.85 },
+      { id: 'v5b', label: 'VALVE-2', x: 855, y: 258, openness: 0.85 },
+      { id: 'v5c', label: 'VALVE-3', x: 1845, y: 288, openness: 0.85 },
+    ],
+    towers: [
+      { id: 't5a', label: 'TOWER-1', x: 194, y: 428, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 82 },
+      { id: 't5b', label: 'TOWER-2', x: 1735, y: 218, rotorIndex: 1, valveIndex: 1, targetMin: 55, targetMax: 80 },
+      { id: 't5c', label: 'TOWER-3', x: 2205, y: 258, rotorIndex: 2, valveIndex: 2, targetMin: 60, targetMax: 84 },
     ],
     switches: [
       { id: 's5', label: 'EMP-OFF', x: 1245, y: 226, active: false, targetEmpIndex: 0 },
@@ -277,6 +314,7 @@ export class Level {
     this.emps = (def.emps || []).map((e) => new EMPPulse(e));
     this.rotors = (def.rotors || []).map((r) => new CupRotor(r));
     this.valves = (def.valves || []).map((v) => new FrostValve(v));
+    this.towers = (def.towers || []).map((t) => new AnemometerTower(t));
     this.switches = (def.switches || []).map((s) => new CryoSwitch(s));
     this.cores = def.cores.map((c) => new CryoCore(c));
     this.goal = new BeaconGoal(def.goal);
@@ -294,13 +332,36 @@ export class Level {
     return this.cores.length;
   }
 
+  get balancedTowers() {
+    return this.towers.filter((t) => t.isBalanced).length;
+  }
+
+  get totalTowers() {
+    return this.towers.length;
+  }
+
+  get areTowersBalanced() {
+    return this.towers.length === 0 || this.balancedTowers >= this.totalTowers;
+  }
+
+  get averageWindPercent() {
+    if (this.towers.length === 0) return 0;
+    const sum = this.towers.reduce((acc, t) => acc + t.windPercent, 0);
+    return Math.round(sum / this.towers.length);
+  }
+
   get isBeaconUnlocked() {
-    return this.collectedCores >= this.totalCores;
+    return this.collectedCores >= this.totalCores && this.areTowersBalanced;
   }
 
   update(dt) {
     for (const r of this.rotors) r.update(dt);
     for (const v of this.valves) v.update(dt);
+    for (const t of this.towers) {
+      const rotor = this.rotors[t.rotorIndex] || null;
+      const valve = t.valveIndex !== null ? this.valves[t.valveIndex] || null : null;
+      t.update(dt, rotor, valve);
+    }
     for (const s of this.switches) {
       s.update(dt);
       if (s.targetEmpIndex !== null && this.emps[s.targetEmpIndex]) {
@@ -312,9 +373,9 @@ export class Level {
       if (wz.controlledBy) {
         const { type, index } = wz.controlledBy;
         if (type === 'rotor' && this.rotors[index]) {
-          wz.powerScale = this.rotors[index].speed;
+          wz.powerScale = Math.max(0.55, this.rotors[index].currentWindRatio);
         } else if (type === 'valve' && this.valves[index]) {
-          wz.powerScale = this.valves[index].openness;
+          wz.powerScale = Math.max(0.45, this.valves[index].openness);
         } else if (type === 'switch' && this.switches[index]) {
           wz.powerScale = this.switches[index].active ? 1 : 0;
         }
@@ -332,7 +393,12 @@ export class Level {
   draw(ctx, interactionState = {}) {
     const { nearest = null, hovered = null, engaged = null } = interactionState;
     for (const wz of this.windZones) wz.draw(ctx);
+    for (const t of this.towers) {
+      const valve = t.valveIndex !== null ? this.valves[t.valveIndex] : null;
+      t.drawConduit(ctx, this.rotors[t.rotorIndex], valve);
+    }
     for (const plat of this.platforms) plat.draw(ctx);
+    for (const t of this.towers) t.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);
     for (const item of this.interactables) {
       item.draw(ctx, {
@@ -344,7 +410,14 @@ export class Level {
     for (const anem of this.anemometers) anem.draw(ctx);
     for (const emp of this.emps) emp.draw(ctx);
     for (const core of this.cores) core.draw(ctx);
-    this.goal.draw(ctx, this.isBeaconUnlocked, this.collectedCores, this.totalCores);
+    this.goal.draw(
+      ctx,
+      this.isBeaconUnlocked,
+      this.collectedCores,
+      this.totalCores,
+      this.balancedTowers,
+      this.totalTowers
+    );
   }
 }
 
