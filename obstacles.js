@@ -1,4 +1,4 @@
-import { clamp, pointToSegmentDistance, rectIntersects } from './physics.js';
+import { clamp, lerp, pointToSegmentDistance, rectIntersects } from './physics.js';
 
 export class ParticleSystem {
   constructor() {
@@ -172,15 +172,19 @@ export class Platform {
 }
 
 export class WindZone {
-  constructor({ x, y, w, h, forceX = 0, forceY = -1750, pulsing = false, period = 3.2 }) {
+  constructor({ x, y, w, h, forceX = 0, forceY = -1750, pulsing = false, period = 3.2, controlledBy = null }) {
     this.x = x;
     this.y = y;
     this.w = w;
     this.h = h;
+    this.baseForceX = forceX;
+    this.baseForceY = forceY;
     this.forceX = forceX;
     this.forceY = forceY;
     this.pulsing = pulsing;
     this.period = period;
+    this.controlledBy = controlledBy;
+    this.powerScale = 1;
     this.timer = 0;
     this.active = true;
     this.streaks = Array.from({ length: Math.max(6, Math.floor((w * h) / 4800)) }, () => ({
@@ -192,6 +196,14 @@ export class WindZone {
 
   update(dt) {
     this.timer += dt;
+    this.forceX = this.baseForceX * this.powerScale;
+    this.forceY = this.baseForceY * Math.abs(this.powerScale);
+
+    if (Math.abs(this.powerScale) < 0.1) {
+      this.active = false;
+      return;
+    }
+
     if (this.pulsing) {
       const phase = (this.timer % this.period) / this.period;
       this.active = phase < 0.62;
@@ -962,10 +974,16 @@ export class EMPPulse {
     this.timer = phase;
     this.pulseDuration = 0.55;
     this.active = false;
+    this.disabled = false;
     this.currentRadius = 0;
   }
 
   update(dt) {
+    if (this.disabled) {
+      this.active = false;
+      this.currentRadius = 0;
+      return;
+    }
     this.timer = (this.timer + dt) % this.period;
     const chargeTime = this.period - this.pulseDuration;
     if (this.timer >= chargeTime) {
@@ -979,7 +997,7 @@ export class EMPPulse {
   }
 
   hitsBody(body) {
-    if (!this.active || body.isDashing) return false;
+    if (this.disabled || !this.active || body.isDashing) return false;
     const cx = body.x + body.w * 0.5;
     const cy = body.y + body.h * 0.5;
     const dist = Math.hypot(cx - this.x, cy - this.y);
@@ -1027,12 +1045,299 @@ export class EMPPulse {
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = this.active
-      ? '#f472b6'
-      : `rgba(94, 234, 212, ${0.35 + 0.65 * chargeRatio})`;
+    ctx.fillStyle = this.disabled
+      ? '#475569'
+      : this.active
+        ? '#f472b6'
+        : `rgba(94, 234, 212, ${0.35 + 0.65 * chargeRatio})`;
     ctx.beginPath();
     ctx.arc(this.x, this.y, 5 + chargeRatio * 3, 0, Math.PI * 2);
     ctx.fill();
+
+    if (this.disabled) {
+      ctx.font = '700 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#5eead4';
+      ctx.fillText('OFFLINE', this.x, this.y - 18);
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Interactive 3-cup wind rotor that players can rotate left/right via keyboard, mouse, or buttons.
+ */
+export class CupRotor {
+  constructor({ id, label = 'ROTOR', x, y, speed = 0.55, radius = 28 }) {
+    this.kind = 'rotor';
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.radius = radius;
+    this.speed = speed; // -1..1
+    this.targetSpeed = speed;
+    this.angle = 0;
+  }
+
+  rotateBy(delta) {
+    this.targetSpeed = clamp(this.targetSpeed + delta, -1, 1);
+  }
+
+  toggle() {
+    this.targetSpeed = Math.abs(this.targetSpeed) < 0.4 ? 0.85 : -this.targetSpeed;
+  }
+
+  containsPoint(wx, wy) {
+    return Math.hypot(wx - this.x, wy - this.y) <= this.radius + 16;
+  }
+
+  distanceToBody(body) {
+    const cx = body.x + body.w * 0.5;
+    const cy = body.y + body.h * 0.5;
+    return Math.hypot(cx - this.x, cy - this.y);
+  }
+
+  update(dt) {
+    this.speed = lerp(this.speed, this.targetSpeed, clamp(7.5 * dt, 0, 1));
+    this.angle += this.speed * 7.2 * dt;
+  }
+
+  getStatusText() {
+    const pct = Math.round(this.speed * 100);
+    return `${this.label} • ${pct >= 0 ? '+' : ''}${pct}%`;
+  }
+
+  draw(ctx, { isNear = false, isHovered = false, isEngaged = false } = {}) {
+    ctx.save();
+
+    // Pedestal mast
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(this.x - 4, this.y, 8, 34);
+
+    // Selection / highlight halo
+    if (isNear || isHovered || isEngaged) {
+      ctx.strokeStyle = isEngaged ? '#fbbf24' : '#5eead4';
+      ctx.lineWidth = isEngaged ? 2.5 : 1.8;
+      ctx.setLineDash(isEngaged ? [] : [4, 4]);
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius + 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 3 rotating cups
+    for (let i = 0; i < 3; i++) {
+      const a = this.angle + (i * Math.PI * 2) / 3;
+      const tx = this.x + Math.cos(a) * this.radius;
+      const ty = this.y + Math.sin(a) * this.radius;
+
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      ctx.fillStyle = Math.abs(this.speed) >= 0.45 ? '#5eead4' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#07182b';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
+    const pct = Math.round(this.speed * 100);
+    ctx.fillText(`${this.label} ${pct >= 0 ? '+' : ''}${pct}%`, this.x, this.y - this.radius - 13);
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Interactive cryogenic frost valve that opens (W/Up) or closes (S/Down) smoothly.
+ */
+export class FrostValve {
+  constructor({ id, label = 'VALVE', x, y, openness = 0.5, radius = 22 }) {
+    this.kind = 'valve';
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.radius = radius;
+    this.openness = openness; // 0..1
+    this.targetOpen = openness;
+  }
+
+  adjust(delta) {
+    this.targetOpen = clamp(this.targetOpen + delta, 0, 1);
+  }
+
+  toggle() {
+    this.targetOpen = this.targetOpen >= 0.5 ? 0 : 1;
+  }
+
+  containsPoint(wx, wy) {
+    return Math.hypot(wx - this.x, wy - this.y) <= this.radius + 16;
+  }
+
+  distanceToBody(body) {
+    const cx = body.x + body.w * 0.5;
+    const cy = body.y + body.h * 0.5;
+    return Math.hypot(cx - this.x, cy - this.y);
+  }
+
+  update(dt) {
+    this.openness = lerp(this.openness, this.targetOpen, clamp(8 * dt, 0, 1));
+  }
+
+  getStatusText() {
+    return `${this.label} • ${Math.round(this.openness * 100)}% OPEN`;
+  }
+
+  draw(ctx, { isNear = false, isHovered = false, isEngaged = false } = {}) {
+    ctx.save();
+
+    // Pipe collar
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(this.x - 22, this.y + 8, 44, 14);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(this.x - 22, this.y + 8, 44, 14);
+
+    if (isNear || isHovered || isEngaged) {
+      ctx.strokeStyle = isEngaged ? '#fbbf24' : '#5eead4';
+      ctx.lineWidth = isEngaged ? 2.5 : 1.8;
+      ctx.setLineDash(isEngaged ? [] : [4, 4]);
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius + 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Valve wheel
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.openness * Math.PI);
+    ctx.strokeStyle = this.openness >= 0.5 ? '#5eead4' : '#fb7185';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius - 4, 0, Math.PI * 2);
+    ctx.moveTo(-(this.radius - 4), 0);
+    ctx.lineTo(this.radius - 4, 0);
+    ctx.moveTo(0, -(this.radius - 4));
+    ctx.lineTo(0, this.radius - 4);
+    ctx.stroke();
+    ctx.restore();
+
+    // Openness arc indicator
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius + 2, -Math.PI * 0.5, -Math.PI * 0.5 + this.openness * Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
+    ctx.fillText(`${this.label} ${Math.round(this.openness * 100)}%`, this.x, this.y - this.radius - 13);
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Interactive cryogenic switch activated via Space or mouse click.
+ */
+export class CryoSwitch {
+  constructor({ id, label = 'SWITCH', x, y, active = false, targetEmpIndex = null }) {
+    this.kind = 'switch';
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.w = 28;
+    this.h = 34;
+    this.active = active;
+    this.targetEmpIndex = targetEmpIndex;
+    this.leverPos = active ? 1 : 0;
+  }
+
+  toggle() {
+    this.active = !this.active;
+  }
+
+  containsPoint(wx, wy) {
+    return (
+      wx >= this.x - 12 &&
+      wx <= this.x + this.w + 12 &&
+      wy >= this.y - 12 &&
+      wy <= this.y + this.h + 12
+    );
+  }
+
+  distanceToBody(body) {
+    const cx = body.x + body.w * 0.5;
+    const cy = body.y + body.h * 0.5;
+    return Math.hypot(cx - (this.x + this.w * 0.5), cy - (this.y + this.h * 0.5));
+  }
+
+  update(dt) {
+    this.leverPos = lerp(this.leverPos, this.active ? 1 : 0, clamp(12 * dt, 0, 1));
+  }
+
+  getStatusText() {
+    return `${this.label} • ${this.active ? 'ON' : 'OFF'}`;
+  }
+
+  draw(ctx, { isNear = false, isHovered = false, isEngaged = false } = {}) {
+    const cx = this.x + this.w * 0.5;
+    const cy = this.y + this.h * 0.5;
+    ctx.save();
+
+    if (isNear || isHovered || isEngaged) {
+      ctx.strokeStyle = isEngaged ? '#fbbf24' : '#5eead4';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(this.x - 6, this.y - 6, this.w + 12, this.h + 12);
+      ctx.setLineDash([]);
+    }
+
+    // Console base
+    ctx.fillStyle = '#0f2942';
+    ctx.strokeStyle = this.active ? '#5eead4' : '#64748b';
+    ctx.lineWidth = 2;
+    ctx.fillRect(this.x, this.y + 12, this.w, this.h - 12);
+    ctx.strokeRect(this.x, this.y + 12, this.w, this.h - 12);
+
+    // Tilting switch lever
+    const tilt = (this.leverPos - 0.5) * 0.9;
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, this.y + 14);
+    ctx.lineTo(cx + Math.sin(tilt) * 16, this.y + 14 - Math.cos(tilt) * 16);
+    ctx.stroke();
+
+    ctx.fillStyle = this.active ? '#5eead4' : '#fb7185';
+    ctx.beginPath();
+    ctx.arc(cx + Math.sin(tilt) * 16, this.y + 14 - Math.cos(tilt) * 16, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.active ? '#5eead4' : '#cbd5e1';
+    ctx.fillText(`${this.label} ${this.active ? 'ON' : 'OFF'}`, cx, this.y - 10);
 
     ctx.restore();
   }

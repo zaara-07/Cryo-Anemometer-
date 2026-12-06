@@ -667,6 +667,8 @@ export class UIManager {
     this.volumeVal = document.getElementById('setting-volume-val');
     this.btnSnow = document.getElementById('btn-setting-snow');
     this.btnShake = document.getElementById('btn-setting-shake');
+    this.interactionBar = document.getElementById('interaction-bar');
+    this.equipTargetName = document.getElementById('equip-target-name');
     this.touchControls = document.getElementById('touch-controls');
 
     this.activeMenuSubscreen = null;
@@ -712,6 +714,36 @@ export class UIManager {
     });
     this.btnSnow.addEventListener('click', () => this.handlers.onToggleSnow());
     this.btnShake.addEventListener('click', () => this.handlers.onToggleShake());
+
+    // Interactive equipment buttons (support hold-to-adjust + click)
+    const eqHoldMap = [
+      { id: 'btn-eq-rotor-l', key: 'rotorLeft' },
+      { id: 'btn-eq-rotor-r', key: 'rotorRight' },
+      { id: 'btn-eq-valve-open', key: 'valveOpen' },
+      { id: 'btn-eq-valve-close', key: 'valveClose' },
+    ];
+    for (const item of eqHoldMap) {
+      const btn = document.getElementById(item.id);
+      if (!btn) continue;
+      const down = (e) => {
+        e.preventDefault();
+        btn.classList.add('active');
+        this.handlers.onEquipmentHold(item.key, true);
+      };
+      const up = (e) => {
+        e.preventDefault();
+        btn.classList.remove('active');
+        this.handlers.onEquipmentHold(item.key, false);
+      };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerleave', up);
+    }
+
+    document.getElementById('btn-eq-interact').addEventListener('click', () => {
+      this.handlers.onEquipmentInteract();
+    });
   }
 
   _bindTouchControls() {
@@ -818,6 +850,7 @@ export class UIManager {
 
     const playingOrPaused = state !== 'start' && state !== 'story';
     this.hud.classList.toggle('hidden', !playingOrPaused);
+    this.interactionBar.classList.toggle('hidden', state !== 'playing');
     this.updateTouchVisibility(state === 'playing');
 
     if (state === 'start') {
@@ -844,6 +877,11 @@ export class UIManager {
       this.endCores.textContent = String(data.totalCoresCollected);
       this._setPanelVisible(this.screens.end, true);
     }
+  }
+
+  updateEquipmentTarget(text, isEngaged = false) {
+    if (!this.equipTargetName) return;
+    this.equipTargetName.textContent = isEngaged ? `${text} [ENGAGED]` : text;
   }
 
   updateHUD({ levelIndex, totalLevels, cores, totalCores, windSpeed, lives, dashCharge }) {

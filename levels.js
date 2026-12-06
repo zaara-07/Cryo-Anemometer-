@@ -2,7 +2,10 @@ import {
   BeaconGoal,
   CryoCore,
   CryoSpike,
+  CryoSwitch,
+  CupRotor,
   EMPPulse,
+  FrostValve,
   Platform,
   RotatingAnemometer,
   WindZone,
@@ -24,8 +27,17 @@ export const LEVEL_DEFINITIONS = [
       { x: 1440, y: 420, w: 240, h: 120, kind: 'solid' },
     ],
     windZones: [
-      { x: 650, y: 200, w: 110, h: 280, forceX: 40, forceY: -1750 },
-      { x: 1170, y: 170, w: 110, h: 260, forceX: 160, forceY: -1500 },
+      { x: 650, y: 200, w: 110, h: 280, forceX: 40, forceY: -1750, controlledBy: { type: 'rotor', index: 0 } },
+      { x: 1170, y: 170, w: 110, h: 260, forceX: 160, forceY: -1500, controlledBy: { type: 'valve', index: 0 } },
+    ],
+    rotors: [
+      { id: 'r1', label: 'ROTOR-1', x: 245, y: 446, speed: 0.75 },
+    ],
+    valves: [
+      { id: 'v1', label: 'VALVE-1', x: 590, y: 408, openness: 0.75 },
+    ],
+    switches: [
+      { id: 's1', label: 'AUX-SW', x: 1020, y: 236, active: false },
     ],
     spikes: [
       { x: 520, y: 410, w: 42, h: 20, orientation: 'up' },
@@ -56,9 +68,16 @@ export const LEVEL_DEFINITIONS = [
       { x: 1660, y: 360, w: 260, h: 180, kind: 'solid' },
     ],
     windZones: [
-      { x: 560, y: 160, w: 110, h: 320, forceX: 220, forceY: -1650 },
-      { x: 1330, y: 150, w: 120, h: 300, forceX: 120, forceY: -1820 },
+      { x: 560, y: 160, w: 110, h: 320, forceX: 220, forceY: -1650, controlledBy: { type: 'rotor', index: 0 } },
+      { x: 1330, y: 150, w: 120, h: 300, forceX: 120, forceY: -1820, controlledBy: { type: 'valve', index: 0 } },
     ],
+    rotors: [
+      { id: 'r2', label: 'ROTOR-2', x: 195, y: 436, speed: 0.7 },
+    ],
+    valves: [
+      { id: 'v2', label: 'VALVE-2', x: 1295, y: 368, openness: 0.7 },
+    ],
+    switches: [],
     spikes: [
       { x: 430, y: 400, w: 42, h: 20, orientation: 'up' },
       { x: 950, y: 280, w: 42, h: 20, orientation: 'up' },
@@ -93,9 +112,18 @@ export const LEVEL_DEFINITIONS = [
       { x: 1810, y: 380, w: 290, h: 180, kind: 'solid' },
     ],
     windZones: [
-      { x: 480, y: 150, w: 100, h: 350, forceX: 80, forceY: -1800, pulsing: true, period: 3.4 },
+      { x: 480, y: 150, w: 100, h: 350, forceX: 80, forceY: -1800, pulsing: true, period: 3.4, controlledBy: { type: 'rotor', index: 0 } },
       { x: 980, y: 120, w: 110, h: 360, forceX: 210, forceY: -1550 },
-      { x: 1500, y: 140, w: 100, h: 340, forceX: 160, forceY: -1760, pulsing: true, period: 3.0 },
+      { x: 1500, y: 140, w: 100, h: 340, forceX: 160, forceY: -1760, pulsing: true, period: 3.0, controlledBy: { type: 'valve', index: 0 } },
+    ],
+    rotors: [
+      { id: 'r3', label: 'ROTOR-3', x: 185, y: 456, speed: 0.75 },
+    ],
+    valves: [
+      { id: 'v3', label: 'VALVE-3', x: 1445, y: 228, openness: 0.75 },
+    ],
+    switches: [
+      { id: 's3', label: 'EMP-OFF', x: 1085, y: 306, active: false, targetEmpIndex: 0 },
     ],
     spikes: [
       { x: 390, y: 410, w: 42, h: 20, orientation: 'up' },
@@ -136,9 +164,18 @@ export const LEVEL_DEFINITIONS = [
       { x: 1990, y: 360, w: 250, h: 220, kind: 'solid' },
     ],
     windZones: [
-      { x: 455, y: 170, w: 100, h: 350, forceX: 250, forceY: -1750 },
+      { x: 455, y: 170, w: 100, h: 350, forceX: 250, forceY: -1750, controlledBy: { type: 'rotor', index: 0 } },
       { x: 960, y: 140, w: 110, h: 380, forceX: 190, forceY: -1880, pulsing: true, period: 3.1 },
-      { x: 1700, y: 150, w: 110, h: 360, forceX: 260, forceY: -1800 },
+      { x: 1700, y: 150, w: 110, h: 360, forceX: 260, forceY: -1800, controlledBy: { type: 'valve', index: 0 } },
+    ],
+    rotors: [
+      { id: 'r4', label: 'ROTOR-4', x: 175, y: 466, speed: 0.75 },
+    ],
+    valves: [
+      { id: 'v4', label: 'VALVE-4', x: 1300, y: 218, openness: 0.75 },
+    ],
+    switches: [
+      { id: 's4', label: 'EMP-OFF', x: 815, y: 406, active: false, targetEmpIndex: 0 },
     ],
     spikes: [
       { x: 600, y: 350, w: 42, h: 20, orientation: 'up' },
@@ -182,10 +219,19 @@ export const LEVEL_DEFINITIONS = [
       { x: 2180, y: 350, w: 260, h: 250, kind: 'solid' },
     ],
     windZones: [
-      { x: 445, y: 170, w: 100, h: 360, forceX: 120, forceY: -1820, pulsing: true, period: 2.9 },
-      { x: 910, y: 150, w: 100, h: 360, forceX: -220, forceY: -1760 },
+      { x: 445, y: 170, w: 100, h: 360, forceX: 120, forceY: -1820, pulsing: true, period: 2.9, controlledBy: { type: 'rotor', index: 0 } },
+      { x: 910, y: 150, w: 100, h: 360, forceX: -220, forceY: -1760, controlledBy: { type: 'valve', index: 0 } },
       { x: 1395, y: 90, w: 105, h: 350, forceX: 160, forceY: -1880 },
       { x: 1890, y: 140, w: 110, h: 380, forceX: 240, forceY: -1850, pulsing: true, period: 2.8 },
+    ],
+    rotors: [
+      { id: 'r5', label: 'ROTOR-5', x: 175, y: 486, speed: 0.8 },
+    ],
+    valves: [
+      { id: 'v5', label: 'VALVE-5', x: 855, y: 258, openness: 0.75 },
+    ],
+    switches: [
+      { id: 's5', label: 'EMP-OFF', x: 1245, y: 226, active: false, targetEmpIndex: 0 },
     ],
     spikes: [
       { x: 360, y: 430, w: 42, h: 20, orientation: 'up' },
@@ -229,8 +275,15 @@ export class Level {
     this.spikes = def.spikes.map((s) => new CryoSpike(s));
     this.anemometers = def.anemometers.map((a) => new RotatingAnemometer(a));
     this.emps = (def.emps || []).map((e) => new EMPPulse(e));
+    this.rotors = (def.rotors || []).map((r) => new CupRotor(r));
+    this.valves = (def.valves || []).map((v) => new FrostValve(v));
+    this.switches = (def.switches || []).map((s) => new CryoSwitch(s));
     this.cores = def.cores.map((c) => new CryoCore(c));
     this.goal = new BeaconGoal(def.goal);
+  }
+
+  get interactables() {
+    return [...this.rotors, ...this.valves, ...this.switches];
   }
 
   get collectedCores() {
@@ -246,18 +299,48 @@ export class Level {
   }
 
   update(dt) {
+    for (const r of this.rotors) r.update(dt);
+    for (const v of this.valves) v.update(dt);
+    for (const s of this.switches) {
+      s.update(dt);
+      if (s.targetEmpIndex !== null && this.emps[s.targetEmpIndex]) {
+        this.emps[s.targetEmpIndex].disabled = s.active;
+      }
+    }
+
+    for (const wz of this.windZones) {
+      if (wz.controlledBy) {
+        const { type, index } = wz.controlledBy;
+        if (type === 'rotor' && this.rotors[index]) {
+          wz.powerScale = this.rotors[index].speed;
+        } else if (type === 'valve' && this.valves[index]) {
+          wz.powerScale = this.valves[index].openness;
+        } else if (type === 'switch' && this.switches[index]) {
+          wz.powerScale = this.switches[index].active ? 1 : 0;
+        }
+      }
+      wz.update(dt);
+    }
+
     for (const plat of this.platforms) plat.update(dt);
-    for (const wz of this.windZones) wz.update(dt);
     for (const anem of this.anemometers) anem.update(dt);
     for (const emp of this.emps) emp.update(dt);
     for (const core of this.cores) core.update(dt);
     this.goal.update(dt, this.isBeaconUnlocked);
   }
 
-  draw(ctx) {
+  draw(ctx, interactionState = {}) {
+    const { nearest = null, hovered = null, engaged = null } = interactionState;
     for (const wz of this.windZones) wz.draw(ctx);
     for (const plat of this.platforms) plat.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);
+    for (const item of this.interactables) {
+      item.draw(ctx, {
+        isNear: item === nearest,
+        isHovered: item === hovered,
+        isEngaged: item === engaged,
+      });
+    }
     for (const anem of this.anemometers) anem.draw(ctx);
     for (const emp of this.emps) emp.draw(ctx);
     for (const core of this.cores) core.draw(ctx);

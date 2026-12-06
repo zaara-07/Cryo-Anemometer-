@@ -257,6 +257,32 @@
         </section>
       </div>
 
+      <!-- Interactive Equipment Control Dock & Control Instructions -->
+      <section id="interaction-bar" class="interaction-bar hidden" aria-label="Equipment Controls">
+        <div class="equip-dock-row">
+          <div class="equip-target-pill">
+            <span class="hud-label">TARGET</span>
+            <span id="equip-target-name" class="hud-value">NONE</span>
+          </div>
+          <div class="equip-btn-group">
+            <button id="btn-eq-rotor-l" class="eq-btn" type="button" title="Rotate Rotor Left (A / Left)">⟲ Rotor L</button>
+            <button id="btn-eq-rotor-r" class="eq-btn" type="button" title="Rotate Rotor Right (D / Right)">⟳ Rotor R</button>
+            <button id="btn-eq-valve-open" class="eq-btn" type="button" title="Open Selected Valve (W / Up)">▲ Open Valve</button>
+            <button id="btn-eq-valve-close" class="eq-btn" type="button" title="Close Selected Valve (S / Down)">▼ Close Valve</button>
+            <button id="btn-eq-interact" class="eq-btn eq-btn-accent" type="button" title="Interact / Toggle Nearby (Space)">⚡ Interact</button>
+          </div>
+        </div>
+        <div id="control-hints" class="control-hints">
+          <span><kbd>A</kbd><kbd>←</kbd> Rotor L / Move</span>
+          <span><kbd>D</kbd><kbd>→</kbd> Rotor R / Move</span>
+          <span><kbd>W</kbd><kbd>↑</kbd> Open Valve / Jump</span>
+          <span><kbd>S</kbd><kbd>↓</kbd> Close Valve</span>
+          <span><kbd>Space</kbd> Interact</span>
+          <span><kbd>Mouse</kbd> Click &amp; Drag Equipment</span>
+          <span><kbd>ESC</kbd> Pause</span>
+        </div>
+      </section>
+
       <!-- Mobile / Touch Controls -->
       <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Controls">
         <div class="touch-cluster">

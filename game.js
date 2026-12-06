@@ -48,11 +48,27 @@ export class Game {
     this.input = {
       left: false,
       right: false,
+      up: false,
+      down: false,
       jump: false,
       dash: false,
       jumpPressed: false,
       dashPressed: false,
     };
+
+    this.equipmentInput = {
+      rotorLeft: false,
+      rotorRight: false,
+      valveOpen: false,
+      valveClose: false,
+    };
+
+    this.nearestEquipment = null;
+    this.hoveredEquipment = null;
+    this.selectedEquipment = null;
+    this.engagedEquipment = null;
+    this.dragTarget = null;
+    this.dragLastWorld = null;
 
     this.ui = new UIManager({
       onStart: () => (this.hasSeenIntro ? this.startLevel(0) : this.openStoryIntro()),
@@ -69,6 +85,14 @@ export class Game {
       onVolumeChange: (val) => this.audio.setVolume(val),
       onToggleSnow: () => this.cycleSnowMode(),
       onToggleShake: () => this.toggleShake(),
+      onEquipmentHold: (key, isDown) => {
+        this.audio.unlock();
+        this.equipmentInput[key] = isDown;
+      },
+      onEquipmentInteract: () => {
+        this.audio.unlock();
+        this.interactWithEquipment(false);
+      },
       onTouchInput: (key, isDown, triggerKey) => {
         this.audio.unlock();
         this.input[key] = isDown;
@@ -98,7 +122,105 @@ export class Game {
     this._lastTime = 0;
     this._rafId = null;
     this._bindKeyboard();
+    this._bindPointer();
     this.resize();
+  }
+
+  _clientToWorld(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const lx = ((clientX - rect.left) / Math.max(1, rect.width)) * LOGICAL_WIDTH;
+    const ly = ((clientY - rect.top) / Math.max(1, rect.height)) * LOGICAL_HEIGHT;
+    return {
+      x: lx + this.camera.x,
+      y: ly + this.camera.y,
+    };
+  }
+
+  _findInteractableAt(wx, wy) {
+    const items = this.level?.interactables || [];
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (items[i].containsPoint(wx, wy)) return items[i];
+    }
+    return null;
+  }
+
+  _bindPointer() {
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.state !== 'playing') {
+        this.canvas.style.cursor = 'default';
+        this.hoveredEquipment = null;
+        return;
+      }
+
+      const world = this._clientToWorld(e.clientX, e.clientY);
+      this.hoveredEquipment = this._findInteractableAt(world.x, world.y);
+      this.canvas.style.cursor = this.hoveredEquipment || this.dragTarget ? 'pointer' : 'default';
+
+      if (this.dragTarget && this.dragLastWorld) {
+        const dx = world.x - this.dragLastWorld.x;
+        const dy = world.y - this.dragLastWorld.y;
+        if (this.dragTarget.kind === 'rotor') {
+          this.dragTarget.rotateBy(dx * 0.014);
+        } else if (this.dragTarget.kind === 'valve') {
+          this.dragTarget.adjust(-dy * 0.014);
+        }
+        this.dragLastWorld = world;
+      }
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.state !== 'playing') return;
+      this.audio.unlock();
+      const world = this._clientToWorld(e.clientX, e.clientY);
+      const hit = this._findInteractableAt(world.x, world.y);
+      if (!hit) {
+        this.engagedEquipment = null;
+        return;
+      }
+
+      this.selectedEquipment = hit;
+      if (hit.kind === 'switch') {
+        hit.toggle();
+        this.audio.playCollect();
+        this.particles.emit(hit.x + hit.w * 0.5, hit.y + 12, 10, {
+          color: hit.active ? '#5eead4' : '#fb7185',
+          speedMin: 40,
+          speedMax: 120,
+        });
+      } else if (hit.kind === 'rotor') {
+        const clickSide = world.x < hit.x ? -0.25 : 0.25;
+        hit.rotateBy(clickSide);
+        this.audio.playClick();
+        this.dragTarget = hit;
+        this.dragLastWorld = world;
+      } else if (hit.kind === 'valve') {
+        hit.toggle();
+        this.audio.playClick();
+        this.dragTarget = hit;
+        this.dragLastWorld = world;
+      }
+    });
+
+    const endDrag = () => {
+      this.dragTarget = null;
+      this.dragLastWorld = null;
+    };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+
+    this.canvas.addEventListener('wheel', (e) => {
+      if (this.state !== 'playing' || !this.hoveredEquipment) return;
+      e.preventDefault();
+      this.audio.unlock();
+      const delta = e.deltaY < 0 ? 0.16 : -0.16;
+      if (this.hoveredEquipment.kind === 'rotor') {
+        this.hoveredEquipment.rotateBy(delta);
+        this.selectedEquipment = this.hoveredEquipment;
+      } else if (this.hoveredEquipment.kind === 'valve') {
+        this.hoveredEquipment.adjust(delta);
+        this.selectedEquipment = this.hoveredEquipment;
+      }
+    }, { passive: false });
   }
 
   _bindKeyboard() {
@@ -120,9 +242,22 @@ export class Game {
 
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = true;
-      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
-        this.input.jump = true;
-        this.input.jumpPressed = true;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        this.input.up = true;
+        if (!this.engagedEquipment) {
+          this.input.jump = true;
+          this.input.jumpPressed = true;
+        }
+      }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        this.input.down = true;
+      }
+      if (e.code === 'Space') {
+        const interacted = this.interactWithEquipment(true);
+        if (!interacted) {
+          this.input.jump = true;
+          this.input.jumpPressed = true;
+        }
       }
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK' || e.code === 'KeyX') {
         this.input.dash = true;
@@ -148,7 +283,16 @@ export class Game {
       }
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = false;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = false;
-      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') this.input.jump = false;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        this.input.up = false;
+        this.input.jump = false;
+      }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        this.input.down = false;
+      }
+      if (e.code === 'Space') {
+        this.input.jump = false;
+      }
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK' || e.code === 'KeyX') {
         this.input.dash = false;
       }
@@ -215,6 +359,11 @@ export class Game {
       this.player.resetPosition(this.level.spawn.x, this.level.spawn.y);
     }
     this.particles.clear();
+    this.nearestEquipment = null;
+    this.hoveredEquipment = null;
+    this.selectedEquipment = this.level.interactables[0] || null;
+    this.engagedEquipment = null;
+    this.dragTarget = null;
     this.levelTime = 0;
     this.peakWind = 0;
     this.camera.x = 0;
@@ -245,8 +394,24 @@ export class Game {
     }
   }
 
+  _clearInputs() {
+    this.input.left = false;
+    this.input.right = false;
+    this.input.up = false;
+    this.input.down = false;
+    this.input.jump = false;
+    this.input.dash = false;
+    this.equipmentInput.rotorLeft = false;
+    this.equipmentInput.rotorRight = false;
+    this.equipmentInput.valveOpen = false;
+    this.equipmentInput.valveClose = false;
+    this.dragTarget = null;
+  }
+
   returnToMenu() {
     this.audio.playClick();
+    this._clearInputs();
+    this.engagedEquipment = null;
     this.state = 'start';
     this.audio.updateWindIntensity(0, false);
     this.ui.showScreen('start');
@@ -255,6 +420,7 @@ export class Game {
   togglePause() {
     this.audio.playClick();
     if (this.state === 'playing') {
+      this._clearInputs();
       this.state = 'paused';
       this.audio.updateWindIntensity(0, false);
       this.ui.showScreen('paused', { sectorName: this.level.name });
@@ -319,6 +485,101 @@ export class Game {
     }
   }
 
+  interactWithEquipment(allowPassThroughJump = false) {
+    if (this.state !== 'playing') return false;
+
+    if (this.engagedEquipment) {
+      this.engagedEquipment = null;
+      this.audio.playClick();
+      return true;
+    }
+
+    const target = this.nearestEquipment || (!allowPassThroughJump ? this.selectedEquipment : null);
+    if (!target) return false;
+
+    this.selectedEquipment = target;
+    if (target.kind === 'switch') {
+      target.toggle();
+      this.audio.playCollect();
+      this.particles.emit(target.x + target.w * 0.5, target.y + 12, 10, {
+        color: target.active ? '#5eead4' : '#fb7185',
+        speedMin: 40,
+        speedMax: 120,
+      });
+      return true;
+    }
+
+    if (target.kind === 'rotor' || target.kind === 'valve') {
+      this.engagedEquipment = target;
+      this.audio.playClick();
+      return true;
+    }
+    return false;
+  }
+
+  _updateEquipmentInteraction(dt) {
+    let closest = null;
+    let bestDist = 92;
+    for (const item of this.level.interactables) {
+      const d = item.distanceToBody(this.player);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = item;
+      }
+    }
+    this.nearestEquipment = closest;
+    if (closest && !this.engagedEquipment) {
+      this.selectedEquipment = closest;
+    }
+
+    if (this.engagedEquipment && this.engagedEquipment.distanceToBody(this.player) > 125) {
+      this.engagedEquipment = null;
+    }
+
+    const rotorTarget =
+      this.engagedEquipment?.kind === 'rotor'
+        ? this.engagedEquipment
+        : this.selectedEquipment?.kind === 'rotor'
+          ? this.selectedEquipment
+          : this.level.rotors[0] || null;
+
+    const valveTarget =
+      this.engagedEquipment?.kind === 'valve'
+        ? this.engagedEquipment
+        : this.selectedEquipment?.kind === 'valve'
+          ? this.selectedEquipment
+          : this.level.valves[0] || null;
+
+    // Clickable button hold controls
+    if (rotorTarget) {
+      if (this.equipmentInput.rotorLeft) rotorTarget.rotateBy(-1.45 * dt);
+      if (this.equipmentInput.rotorRight) rotorTarget.rotateBy(1.45 * dt);
+    }
+    if (valveTarget) {
+      if (this.equipmentInput.valveOpen) valveTarget.adjust(1.15 * dt);
+      if (this.equipmentInput.valveClose) valveTarget.adjust(-1.15 * dt);
+    }
+
+    // Keyboard controls when engaged or closing nearby valve with S/Down
+    if (this.engagedEquipment) {
+      if (this.engagedEquipment.kind === 'rotor') {
+        if (this.input.left) this.engagedEquipment.rotateBy(-1.45 * dt);
+        if (this.input.right) this.engagedEquipment.rotateBy(1.45 * dt);
+      } else if (this.engagedEquipment.kind === 'valve') {
+        if (this.input.up) this.engagedEquipment.adjust(1.15 * dt);
+        if (this.input.down) this.engagedEquipment.adjust(-1.15 * dt);
+      }
+    } else if (valveTarget && this.input.down) {
+      valveTarget.adjust(-1.15 * dt);
+    }
+
+    const displayTarget = this.engagedEquipment || this.nearestEquipment || this.selectedEquipment;
+    this.ui.updateEquipmentTarget(
+      displayTarget ? displayTarget.getStatusText() : 'NONE',
+      Boolean(this.engagedEquipment)
+    );
+  }
+
   update(dt) {
     this._updateSnow(dt);
 
@@ -341,8 +602,13 @@ export class Game {
     }
 
     this.levelTime += dt;
+    this._updateEquipmentInteraction(dt);
     this.level.update(dt);
-    this.player.update(dt, this.input, this.physics, this.level, this.particles, this.audio);
+
+    const playerInput = this.engagedEquipment
+      ? { left: false, right: false, jump: false, dash: false, jumpPressed: false, dashPressed: false }
+      : this.input;
+    this.player.update(dt, playerInput, this.physics, this.level, this.particles, this.audio);
     this.particles.update(dt);
 
     // Clear one-frame edge triggers
@@ -513,9 +779,45 @@ export class Game {
     ctx.save();
     ctx.translate(-this.camera.x + shakeX, -this.camera.y + shakeY);
 
-    this.level.draw(ctx);
+    this.level.draw(ctx, {
+      nearest: this.nearestEquipment,
+      hovered: this.hoveredEquipment,
+      engaged: this.engagedEquipment,
+    });
     this.player.draw(ctx);
     this.particles.draw(ctx);
+
+    // Contextual in-world interaction prompt
+    const promptItem = this.engagedEquipment || this.nearestEquipment;
+    if (promptItem && this.state === 'playing') {
+      const px = promptItem.x + (promptItem.w ? promptItem.w * 0.5 : 0);
+      const py = promptItem.y - (promptItem.radius ? promptItem.radius + 28 : 26);
+      let msg = '[SPACE] INTERACT';
+      if (this.engagedEquipment) {
+        msg = promptItem.kind === 'rotor'
+          ? '[A/D] ROTATE • [SPACE] EXIT'
+          : '[W/S] VALVE • [SPACE] EXIT';
+      } else if (promptItem.kind === 'switch') {
+        msg = '[SPACE / CLICK] TOGGLE SWITCH';
+      } else if (promptItem.kind === 'rotor') {
+        msg = '[SPACE] ENGAGE ROTOR';
+      } else if (promptItem.kind === 'valve') {
+        msg = '[SPACE] CONTROL VALVE';
+      }
+
+      ctx.save();
+      ctx.font = '700 10px monospace';
+      const tw = ctx.measureText(msg).width + 14;
+      ctx.fillStyle = 'rgba(4, 15, 28, 0.88)';
+      ctx.strokeStyle = this.engagedEquipment ? '#fbbf24' : '#5eead4';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(px - tw * 0.5, py - 12, tw, 18);
+      ctx.strokeRect(px - tw * 0.5, py - 12, tw, 18);
+      ctx.fillStyle = this.engagedEquipment ? '#fbbf24' : '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.fillText(msg, px, py);
+      ctx.restore();
+    }
 
     ctx.restore();
 
