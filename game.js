@@ -1,6 +1,6 @@
 import { AudioManager } from './audio.js';
 import { LEVEL_DEFINITIONS, createLevel } from './levels.js';
-import { CryoLabBackdrop, ParticleSystem } from './obstacles.js';
+import { CryoFacilityBackdrop, CryoLabBackdrop, ParticleSystem } from './obstacles.js';
 import { PhysicsEngine, clamp, lerp } from './physics.js';
 import { Player } from './player.js';
 import { StoryTutorialController, UIManager } from './ui.js';
@@ -17,6 +17,7 @@ export class Game {
     this.physics = new PhysicsEngine();
     this.particles = new ParticleSystem();
     this.labBackdrop = new CryoLabBackdrop(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    this.facilityBackdrop = new CryoFacilityBackdrop(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     this.state = 'start'; // 'start' | 'story' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
     this.hasSeenIntro = false;
@@ -602,6 +603,7 @@ export class Game {
     }
 
     this.levelTime += dt;
+    this.facilityBackdrop.update(dt);
     this._updateEquipmentInteraction(dt);
     this.level.update(dt);
 
@@ -781,16 +783,8 @@ export class Game {
       return;
     }
 
-    // Sky gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
-    sky.addColorStop(0, '#040d1a');
-    sky.addColorStop(0.55, '#0b2239');
-    sky.addColorStop(1, '#102f4a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    // Parallax mountain ridge
-    this._drawMountains(ctx);
+    // Parallax cryogenic storage facility interior
+    this.facilityBackdrop.draw(ctx, this.camera.x);
 
     // Ambient snowfall
     this._drawSnow(ctx);
@@ -865,19 +859,5 @@ export class Game {
       ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
       ctx.fill();
     }
-  }
-
-  _drawMountains(ctx) {
-    const offset = -(this.camera.x * 0.18) % 320;
-    ctx.fillStyle = '#071728';
-    ctx.beginPath();
-    ctx.moveTo(0, LOGICAL_HEIGHT);
-    for (let x = offset - 320; x <= LOGICAL_WIDTH + 320; x += 160) {
-      ctx.lineTo(x + 80, 290);
-      ctx.lineTo(x + 160, 410);
-    }
-    ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    ctx.closePath();
-    ctx.fill();
   }
 }
