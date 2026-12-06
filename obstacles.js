@@ -1,4 +1,11 @@
-import { clamp, lerp, pointToSegmentDistance, rectIntersects } from './physics.js';
+import {
+  calculateWindSystem,
+  clamp,
+  lerp,
+  normalizeAngleDeg,
+  pointToSegmentDistance,
+  rectIntersects,
+} from './physics.js';
 
 export class ParticleSystem {
   constructor() {
@@ -473,7 +480,7 @@ export class BeaconGoal {
     return rectIntersects(body, this);
   }
 
-  draw(ctx, unlocked, collectedCount, totalCount) {
+  draw(ctx, unlocked, collectedCount, totalCount, balancedTowers = 0, totalTowers = 0) {
     const cx = this.x + this.w * 0.5;
     const topY = this.y + 14;
 
@@ -519,11 +526,14 @@ export class BeaconGoal {
       ctx.fill();
     }
 
-    // Core progress label
-    ctx.font = '700 11px monospace';
+    // Core & tower progress label
+    ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = unlocked ? '#5eead4' : '#cbd5e1';
-    ctx.fillText(unlocked ? 'ACTIVE' : `${collectedCount}/${totalCount}`, cx, this.y - 6);
+    const label = unlocked
+      ? 'ACTIVE'
+      : `C:${collectedCount}/${totalCount} T:${balancedTowers}/${totalTowers}`;
+    ctx.fillText(label, cx, this.y - 6);
 
     ctx.restore();
   }
@@ -1066,31 +1076,52 @@ export class EMPPulse {
 }
 
 /**
- * Interactive 3-cup wind rotor that players can rotate left/right via keyboard, mouse, or buttons.
+ * Interactive 3-cup wind rotor with controllable alignment angle connected to an anemometer tower.
  */
 export class CupRotor {
-  constructor({ id, label = 'ROTOR', x, y, speed = 0.55, radius = 28 }) {
+  constructor({
+    id,
+    label = 'ROTOR',
+    x,
+    y,
+    rotorAngle = 0,
+    windDirection = 0,
+    windStrength = 1.0,
+    windResistance = 0.15,
+    radius = 28,
+  }) {
     this.kind = 'rotor';
     this.id = id;
     this.label = label;
     this.x = x;
     this.y = y;
     this.radius = radius;
-    this.speed = speed; // -1..1
-    this.targetSpeed = speed;
-    this.angle = 0;
+
+    this.rawAngle = rotorAngle;
+    this.targetAngle = rotorAngle;
+    this.windDirection = normalizeAngleDeg(windDirection);
+    this.windStrength = windStrength;
+    this.windResistance = windResistance;
+
+    this.spinPhase = 0;
+    this.currentWindRatio = 0.5;
+    this.currentWindPercent = 50;
   }
 
-  rotateBy(delta) {
-    this.targetSpeed = clamp(this.targetSpeed + delta, -1, 1);
+  get rotorAngle() {
+    return normalizeAngleDeg(this.rawAngle);
+  }
+
+  rotateBy(deltaNorm) {
+    this.targetAngle += deltaNorm * 115;
   }
 
   toggle() {
-    this.targetSpeed = Math.abs(this.targetSpeed) < 0.4 ? 0.85 : -this.targetSpeed;
+    this.targetAngle += 45;
   }
 
   containsPoint(wx, wy) {
-    return Math.hypot(wx - this.x, wy - this.y) <= this.radius + 16;
+    return Math.hypot(wx - this.x, wy - this.y) <= this.radius + 18;
   }
 
   distanceToBody(body) {
@@ -1100,13 +1131,12 @@ export class CupRotor {
   }
 
   update(dt) {
-    this.speed = lerp(this.speed, this.targetSpeed, clamp(7.5 * dt, 0, 1));
-    this.angle += this.speed * 7.2 * dt;
+    this.rawAngle = lerp(this.rawAngle, this.targetAngle, clamp(10 * dt, 0, 1));
+    this.spinPhase += (0.8 + this.currentWindRatio * 8.5) * dt;
   }
 
   getStatusText() {
-    const pct = Math.round(this.speed * 100);
-    return `${this.label} • ${pct >= 0 ? '+' : ''}${pct}%`;
+    return `${this.label} • ${Math.round(this.rotorAngle)}° (${this.currentWindPercent}%)`;
   }
 
   draw(ctx, { isNear = false, isHovered = false, isEngaged = false } = {}) {
@@ -1122,27 +1152,53 @@ export class CupRotor {
       ctx.lineWidth = isEngaged ? 2.5 : 1.8;
       ctx.setLineDash(isEngaged ? [] : [4, 4]);
       ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radius + 10, 0, Math.PI * 2);
+      ctx.arc(this.x, this.y, this.radius + 12, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // 3 rotating cups
+    // Incoming wind direction indicator arrow
+    const windRad = (this.windDirection * Math.PI) / 180;
+    const arrowDist = this.radius + 17;
+    const ax = this.x + Math.cos(windRad) * arrowDist;
+    const ay = this.y + Math.sin(windRad) * arrowDist;
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(windRad + Math.PI); // pointing inward toward rotor hub
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(-4, -4.5);
+    ctx.lineTo(-4, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Controllable intake vane pointer (rotorAngle)
+    const vaneRad = (this.rawAngle * Math.PI) / 180;
+    ctx.strokeStyle = isEngaged ? '#fbbf24' : '#5eead4';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.y);
+    ctx.lineTo(this.x + Math.cos(vaneRad) * (this.radius + 7), this.y + Math.sin(vaneRad) * (this.radius + 7));
+    ctx.stroke();
+
+    // 3 spinning anemometer cups
     for (let i = 0; i < 3; i++) {
-      const a = this.angle + (i * Math.PI * 2) / 3;
-      const tx = this.x + Math.cos(a) * this.radius;
-      const ty = this.y + Math.sin(a) * this.radius;
+      const a = this.spinPhase + (i * Math.PI * 2) / 3;
+      const tx = this.x + Math.cos(a) * (this.radius - 4);
+      const ty = this.y + Math.sin(a) * (this.radius - 4);
 
       ctx.strokeStyle = '#bae6fd';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(this.x, this.y);
       ctx.lineTo(tx, ty);
       ctx.stroke();
 
-      ctx.fillStyle = Math.abs(this.speed) >= 0.45 ? '#5eead4' : '#38bdf8';
+      ctx.fillStyle = this.currentWindRatio >= 0.45 ? '#5eead4' : '#38bdf8';
       ctx.beginPath();
-      ctx.arc(tx, ty, 5.5, 0, Math.PI * 2);
+      ctx.arc(tx, ty, 5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1150,15 +1206,169 @@ export class CupRotor {
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(this.x, this.y, 8, 0, Math.PI * 2);
+    ctx.arc(this.x, this.y, 7.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
-    const pct = Math.round(this.speed * 100);
-    ctx.fillText(`${this.label} ${pct >= 0 ? '+' : ''}${pct}%`, this.x, this.y - this.radius - 13);
+    ctx.fillText(`${this.label} ${Math.round(this.rotorAngle)}°`, this.x, this.y - this.radius - 16);
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Anemometer tower connected to a CupRotor (and optional FrostValve).
+ * Displays deterministic wind speed % and balanced target range.
+ */
+export class AnemometerTower {
+  constructor({
+    id,
+    label = 'TOWER',
+    x,
+    y,
+    rotorIndex = 0,
+    valveIndex = null,
+    targetMin = 55,
+    targetMax = 85,
+  }) {
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.w = 40;
+    this.h = 84;
+    this.rotorIndex = rotorIndex;
+    this.valveIndex = valveIndex;
+    this.targetMin = targetMin;
+    this.targetMax = targetMax;
+
+    this.windPercent = 0;
+    this.windRatio = 0;
+    this.alignment = 0;
+    this.isBalanced = false;
+    this.spinAngle = 0;
+    this.flowPhase = 0;
+  }
+
+  update(dt, rotor, valve = null) {
+    if (rotor) {
+      const res = calculateWindSystem({
+        rotorAngle: rotor.rotorAngle,
+        windDirection: rotor.windDirection,
+        windStrength: rotor.windStrength,
+        valveOpening: valve ? valve.openness : 1,
+        windResistance: rotor.windResistance,
+      });
+      this.windPercent = res.windPercent;
+      this.windRatio = res.windRatio;
+      this.alignment = res.alignment;
+      rotor.currentWindRatio = res.windRatio;
+      rotor.currentWindPercent = res.windPercent;
+    }
+
+    this.isBalanced = this.windPercent >= this.targetMin && this.windPercent <= this.targetMax;
+    this.spinAngle += (0.8 + this.windRatio * 9.5) * dt;
+    this.flowPhase = (this.flowPhase + (0.25 + this.windRatio * 1.4) * dt) % 1;
+  }
+
+  drawConduit(ctx, rotor) {
+    if (!rotor) return;
+    const tx = this.x + this.w * 0.5;
+    const ty = this.y + this.h - 14;
+
+    ctx.save();
+    ctx.strokeStyle = this.isBalanced
+      ? 'rgba(94, 234, 212, 0.35)'
+      : 'rgba(56, 189, 248, 0.22)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.moveTo(rotor.x, rotor.y + 18);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Animated airflow pulse along conduit
+    if (this.windRatio > 0.05) {
+      const px = lerp(rotor.x, tx, this.flowPhase);
+      const py = lerp(rotor.y + 18, ty, this.flowPhase);
+      ctx.fillStyle = this.isBalanced ? '#5eead4' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  draw(ctx) {
+    const cx = this.x + this.w * 0.5;
+    const topY = this.y + 14;
+    const barX = this.x + 12;
+    const barY = this.y + 26;
+    const barW = 16;
+    const barH = this.h - 34;
+
+    ctx.save();
+
+    // Tower housing
+    ctx.fillStyle = '#091a2e';
+    ctx.strokeStyle = this.isBalanced ? '#5eead4' : '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.fillRect(this.x + 6, this.y + 20, this.w - 12, this.h - 20);
+    ctx.strokeRect(this.x + 6, this.y + 20, this.w - 12, this.h - 20);
+
+    // Wind percentage gauge track
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(barX, barY, barW, barH);
+
+    // Target balanced zone highlight on bar
+    const minY = barY + barH * (1 - this.targetMax / 100);
+    const maxY = barY + barH * (1 - this.targetMin / 100);
+    ctx.fillStyle = 'rgba(45, 212, 191, 0.28)';
+    ctx.fillRect(barX, minY, barW, maxY - minY);
+
+    // Current wind speed fill
+    const fillH = barH * (this.windPercent / 100);
+    ctx.fillStyle = this.isBalanced
+      ? '#5eead4'
+      : this.windPercent > this.targetMax
+        ? '#fb7185'
+        : '#38bdf8';
+    ctx.fillRect(barX + 2, barY + barH - fillH, barW - 4, fillH);
+
+    // Top spinning anemometer cups
+    for (let i = 0; i < 3; i++) {
+      const a = this.spinAngle + (i * Math.PI * 2) / 3;
+      const rx = cx + Math.cos(a) * 16;
+      const ry = topY + Math.sin(a) * 5;
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, topY);
+      ctx.lineTo(rx, ry);
+      ctx.stroke();
+
+      ctx.fillStyle = this.isBalanced ? '#5eead4' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Percentage & status labels
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.isBalanced ? '#5eead4' : '#e0f2fe';
+    ctx.fillText(`${this.windPercent}%`, cx, this.y - 4);
+    ctx.font = '700 9px monospace';
+    ctx.fillStyle = this.isBalanced ? '#5eead4' : '#94a3b8';
+    ctx.fillText(
+      this.isBalanced ? 'BALANCED' : `${this.targetMin}-${this.targetMax}%`,
+      cx,
+      this.y - 15
+    );
 
     ctx.restore();
   }

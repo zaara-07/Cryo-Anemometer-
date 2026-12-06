@@ -6,6 +6,29 @@ export const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 
 export const lerp = (a, b, t) => a + (b - a) * t;
 
+export const normalizeAngleDeg = (deg) => ((deg % 360) + 360) % 360;
+
+/**
+ * Deterministic wind-speed calculation for a cup rotor connected to an anemometer tower.
+ */
+export function calculateWindSystem({
+  rotorAngle = 0,
+  windDirection = 0,
+  windStrength = 1,
+  valveOpening = 1,
+  windResistance = 0.15,
+}) {
+  const diffDeg = ((rotorAngle - windDirection + 540) % 360) - 180;
+  const alignment = Math.max(0, Math.cos((diffDeg * Math.PI) / 180));
+  const safeResistance = clamp(windResistance, 0, 0.9);
+  const safeValve = clamp(valveOpening, 0, 1);
+  const safeStrength = Math.max(0, windStrength);
+
+  const windRatio = clamp(safeStrength * alignment * safeValve * (1 - safeResistance), 0, 1);
+  const windPercent = Math.round(windRatio * 100);
+  return { alignment, windRatio, windPercent };
+}
+
 export const rectIntersects = (a, b) =>
   a.x < b.x + b.w &&
   a.x + a.w > b.x &&
