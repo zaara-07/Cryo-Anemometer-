@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Cryo Anemometer — Glacial Wind Calibration</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud" class="hud hidden" aria-label="Game Status">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">SECTOR</span>
+          <span id="hud-level" class="hud-value">01 / 05</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">CORES</span>
+          <span id="hud-cores" class="hud-value">0 / 0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">WIND</span>
+          <span id="hud-wind" class="hud-value">0.0 m/s</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill hud-integrity" title="Probe Integrity">
+          <span class="hud-label">HULL</span>
+          <span id="hud-lives" class="hud-value">3</span>
+        </div>
+        <div class="hud-pill hud-dash" title="Cryo-Dash Charge">
+          <span class="hud-label">BOOST</span>
+          <div class="meter-track">
+            <div id="hud-dash-bar" class="meter-fill"></div>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">
+          🔊
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Game" title="Pause (P / Esc)">
+          ⏸
+        </button>
+      </div>
+    </header>
+
+    <main id="game-stage" class="game-stage">
+      <div id="canvas-wrapper" class="canvas-wrapper">
+        <canvas id="game-canvas" width="960" height="540" aria-label="Cryo Anemometer Game Canvas"></canvas>
+
+        <!-- Start Menu Overlay -->
+        <section id="screen-start" class="overlay-card">
+          <div class="badge">CRYO-METEOROLOGY DIVISION</div>
+          <h1>CRYO ANEMOMETER</h1>
+          <p class="subtitle">
+            Pilot the <strong>MK-IV Wind Probe</strong> through sub-zero gale tunnels, ride thermal updrafts,
+            dodge spinning anemometer blades, and collect cryo-cores to calibrate each station beacon.
+          </p>
+          <div class="controls-grid">
+            <div class="control-item"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer</span></div>
+            <div class="control-item"><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> <span>Jump / Thruster</span></div>
+            <div class="control-item"><kbd>Shift</kbd> / <kbd>K</kbd> <span>Cryo-Dash</span></div>
+            <div class="control-item"><kbd>P</kbd> / <kbd>R</kbd> <span>Pause / Retry</span></div>
+          </div>
+          <div class="actions">
+            <button id="btn-start" class="btn btn-primary" type="button">Launch Probe</button>
+            <button id="btn-start-mute" class="btn btn-secondary" type="button">Sound: On</button>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="screen-pause" class="overlay-card hidden">
+          <div class="badge">SYSTEM PAUSED</div>
+          <h2>Calibration Halted</h2>
+          <p id="pause-sector-name" class="subtitle"></p>
+          <div class="actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-restart-level" class="btn btn-secondary" type="button">Restart Sector</button>
+            <button id="btn-quit-menu" class="btn btn-ghost" type="button">Main Menu</button>
+          </div>
+        </section>
+
+        <!-- Level Complete Overlay -->
+        <section id="screen-level-complete" class="overlay-card hidden">
+          <div class="badge">BEACON CALIBRATED</div>
+          <h2 id="complete-title">Sector Complete</h2>
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-label">CORES</span>
+              <span id="complete-cores" class="stat-value">0 / 0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">TIME</span>
+              <span id="complete-time" class="stat-value">0.0s</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">PEAK WIND</span>
+              <span id="complete-wind" class="stat-value">0.0 m/s</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Sector</button>
+            <button id="btn-replay-level" class="btn btn-secondary" type="button">Replay</button>
+          </div>
+        </section>
+
+        <!-- Game Over / Victory Overlay -->
+        <section id="screen-end" class="overlay-card hidden">
+          <div id="end-badge" class="badge">MISSION STATUS</div>
+          <h2 id="end-title">Probe Lost</h2>
+          <p id="end-message" class="subtitle"></p>
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-label">SECTORS</span>
+              <span id="end-sectors" class="stat-value">0 / 5</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">TOTAL CORES</span>
+              <span id="end-cores" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btn-retry-game" class="btn btn-primary" type="button">Try Again</button>
+            <button id="btn-end-menu" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Mobile / Touch Controls -->
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Controls">
+        <div class="touch-cluster">
+          <button id="touch-left" class="touch-btn" type="button" aria-label="Move Left">◀</button>
+          <button id="touch-right" class="touch-btn" type="button" aria-label="Move Right">▶</button>
+        </div>
+        <div class="touch-cluster">
+          <button id="touch-dash" class="touch-btn touch-accent" type="button" aria-label="Cryo Dash">⚡</button>
+          <button id="touch-jump" class="touch-btn touch-primary" type="button" aria-label="Jump">▲</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

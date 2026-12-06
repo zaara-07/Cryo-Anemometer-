@@ -1,0 +1,254 @@
+import {
+  BeaconGoal,
+  CryoCore,
+  CryoSpike,
+  Platform,
+  RotatingAnemometer,
+  WindZone,
+} from './obstacles.js';
+
+export const LEVEL_DEFINITIONS = [
+  {
+    name: 'Sector 01: Calibration Drift',
+    width: 1680,
+    height: 540,
+    spawn: { x: 60, y: 420 },
+    ambientWind: { x: 25, y: 0 },
+    platforms: [
+      { x: 0, y: 480, w: 360, h: 60, kind: 'solid' },
+      { x: 430, y: 430, w: 210, h: 24, kind: 'solid' },
+      { x: 710, y: 360, w: 180, h: 24, kind: 'ice' },
+      { x: 960, y: 270, w: 200, h: 24, kind: 'solid' },
+      { x: 1240, y: 360, w: 160, h: 24, kind: 'ice' },
+      { x: 1440, y: 420, w: 240, h: 120, kind: 'solid' },
+    ],
+    windZones: [
+      { x: 650, y: 200, w: 110, h: 280, forceX: 40, forceY: -1750 },
+      { x: 1170, y: 170, w: 110, h: 260, forceX: 160, forceY: -1500 },
+    ],
+    spikes: [
+      { x: 520, y: 410, w: 42, h: 20, orientation: 'up' },
+    ],
+    anemometers: [],
+    cores: [
+      { x: 525, y: 365 },
+      { x: 705, y: 230 },
+      { x: 1060, y: 225 },
+      { x: 1320, y: 315 },
+    ],
+    goal: { x: 1550, y: 346 },
+  },
+  {
+    name: 'Sector 02: Glacial Shear',
+    width: 1920,
+    height: 540,
+    spawn: { x: 55, y: 410 },
+    ambientWind: { x: -45, y: 0 },
+    platforms: [
+      { x: 0, y: 470, w: 280, h: 70, kind: 'solid' },
+      { x: 350, y: 420, w: 200, h: 22, kind: 'ice' },
+      { x: 620, y: 350, w: 160, h: 22, kind: 'crumble' },
+      { x: 860, y: 300, w: 220, h: 22, kind: 'ice' },
+      { x: 1160, y: 390, w: 180, h: 22, kind: 'solid' },
+      { x: 1410, y: 290, w: 170, h: 22, kind: 'crumble' },
+      { x: 1660, y: 360, w: 260, h: 180, kind: 'solid' },
+    ],
+    windZones: [
+      { x: 560, y: 160, w: 110, h: 320, forceX: 220, forceY: -1650 },
+      { x: 1330, y: 150, w: 120, h: 300, forceX: 120, forceY: -1820 },
+    ],
+    spikes: [
+      { x: 430, y: 400, w: 42, h: 20, orientation: 'up' },
+      { x: 950, y: 280, w: 42, h: 20, orientation: 'up' },
+      { x: 1230, y: 370, w: 42, h: 20, orientation: 'up' },
+    ],
+    anemometers: [
+      { x: 1100, y: 220, radius: 52, armCount: 3, angularSpeed: 1.9 },
+    ],
+    cores: [
+      { x: 450, y: 355 },
+      { x: 700, y: 305 },
+      { x: 970, y: 230 },
+      { x: 1495, y: 245 },
+    ],
+    goal: { x: 1790, y: 286 },
+  },
+  {
+    name: 'Sector 03: Turbine Vortex',
+    width: 2100,
+    height: 560,
+    spawn: { x: 55, y: 420 },
+    ambientWind: { x: 55, y: 0 },
+    platforms: [
+      { x: 0, y: 490, w: 260, h: 70, kind: 'solid' },
+      { x: 330, y: 430, w: 160, h: 22, kind: 'solid' },
+      { x: 560, y: 350, w: 150, h: 22, kind: 'crumble' },
+      { x: 780, y: 260, w: 180, h: 22, kind: 'ice' },
+      { x: 1060, y: 340, w: 170, h: 22, kind: 'solid' },
+      { x: 1320, y: 250, w: 170, h: 22, kind: 'ice' },
+      { x: 1570, y: 340, w: 150, h: 22, kind: 'crumble' },
+      { x: 1810, y: 380, w: 290, h: 180, kind: 'solid' },
+    ],
+    windZones: [
+      { x: 480, y: 150, w: 100, h: 350, forceX: 80, forceY: -1800, pulsing: true, period: 3.4 },
+      { x: 980, y: 120, w: 110, h: 360, forceX: 210, forceY: -1550 },
+      { x: 1500, y: 140, w: 100, h: 340, forceX: 160, forceY: -1760, pulsing: true, period: 3.0 },
+    ],
+    spikes: [
+      { x: 390, y: 410, w: 42, h: 20, orientation: 'up' },
+      { x: 1120, y: 320, w: 42, h: 20, orientation: 'up' },
+    ],
+    anemometers: [
+      { x: 720, y: 185, radius: 54, armCount: 3, angularSpeed: 2.2 },
+      { x: 1265, y: 190, radius: 56, armCount: 4, angularSpeed: -2.0 },
+      { x: 1745, y: 255, radius: 50, armCount: 3, angularSpeed: 2.5 },
+    ],
+    cores: [
+      { x: 410, y: 360 },
+      { x: 635, y: 305 },
+      { x: 870, y: 215 },
+      { x: 1405, y: 205 },
+      { x: 1645, y: 295 },
+    ],
+    goal: { x: 1960, y: 306 },
+  },
+  {
+    name: 'Sector 04: Sub-Zero Squall',
+    width: 2240,
+    height: 580,
+    spawn: { x: 50, y: 430 },
+    ambientWind: { x: -75, y: 0 },
+    platforms: [
+      { x: 0, y: 500, w: 250, h: 80, kind: 'solid' },
+      { x: 320, y: 440, w: 140, h: 22, kind: 'crumble' },
+      { x: 540, y: 370, w: 160, h: 22, kind: 'ice' },
+      { x: 790, y: 440, w: 170, h: 22, kind: 'solid' },
+      { x: 1040, y: 320, w: 150, h: 22, kind: 'crumble' },
+      { x: 1270, y: 240, w: 180, h: 22, kind: 'ice' },
+      { x: 1540, y: 330, w: 160, h: 22, kind: 'crumble' },
+      { x: 1780, y: 410, w: 140, h: 22, kind: 'ice' },
+      { x: 1990, y: 360, w: 250, h: 220, kind: 'solid' },
+    ],
+    windZones: [
+      { x: 455, y: 170, w: 100, h: 350, forceX: 250, forceY: -1750 },
+      { x: 960, y: 140, w: 110, h: 380, forceX: 190, forceY: -1880, pulsing: true, period: 3.1 },
+      { x: 1700, y: 150, w: 110, h: 360, forceX: 260, forceY: -1800 },
+    ],
+    spikes: [
+      { x: 600, y: 350, w: 42, h: 20, orientation: 'up' },
+      { x: 855, y: 420, w: 42, h: 20, orientation: 'up' },
+      { x: 1340, y: 220, w: 42, h: 20, orientation: 'up' },
+    ],
+    anemometers: [
+      { x: 740, y: 270, radius: 55, armCount: 4, angularSpeed: 2.3 },
+      { x: 1210, y: 165, radius: 52, armCount: 3, angularSpeed: -2.6 },
+      { x: 1680, y: 245, radius: 55, armCount: 4, angularSpeed: 2.2 },
+    ],
+    cores: [
+      { x: 390, y: 395 },
+      { x: 620, y: 300 },
+      { x: 875, y: 375 },
+      { x: 1360, y: 170 },
+      { x: 1850, y: 360 },
+    ],
+    goal: { x: 2110, y: 286 },
+  },
+  {
+    name: 'Sector 05: Eye of the Cryo-Storm',
+    width: 2440,
+    height: 600,
+    spawn: { x: 55, y: 450 },
+    ambientWind: { x: 95, y: 0 },
+    platforms: [
+      { x: 0, y: 520, w: 240, h: 80, kind: 'solid' },
+      { x: 310, y: 450, w: 140, h: 22, kind: 'ice' },
+      { x: 530, y: 370, w: 130, h: 22, kind: 'crumble' },
+      { x: 740, y: 280, w: 160, h: 22, kind: 'ice' },
+      { x: 990, y: 360, w: 140, h: 22, kind: 'crumble' },
+      { x: 1220, y: 260, w: 170, h: 22, kind: 'solid' },
+      { x: 1480, y: 190, w: 150, h: 22, kind: 'crumble' },
+      { x: 1710, y: 310, w: 170, h: 22, kind: 'ice' },
+      { x: 1960, y: 400, w: 140, h: 22, kind: 'crumble' },
+      { x: 2180, y: 350, w: 260, h: 250, kind: 'solid' },
+    ],
+    windZones: [
+      { x: 445, y: 170, w: 100, h: 360, forceX: 120, forceY: -1820, pulsing: true, period: 2.9 },
+      { x: 910, y: 150, w: 100, h: 360, forceX: -220, forceY: -1760 },
+      { x: 1395, y: 90, w: 105, h: 350, forceX: 160, forceY: -1880 },
+      { x: 1890, y: 140, w: 110, h: 380, forceX: 240, forceY: -1850, pulsing: true, period: 2.8 },
+    ],
+    spikes: [
+      { x: 360, y: 430, w: 42, h: 20, orientation: 'up' },
+      { x: 800, y: 260, w: 42, h: 20, orientation: 'up' },
+      { x: 1285, y: 240, w: 42, h: 20, orientation: 'up' },
+      { x: 1775, y: 290, w: 42, h: 20, orientation: 'up' },
+    ],
+    anemometers: [
+      { x: 680, y: 210, radius: 52, armCount: 4, angularSpeed: 2.5 },
+      { x: 1160, y: 195, radius: 56, armCount: 4, angularSpeed: -2.6 },
+      { x: 1645, y: 240, radius: 56, armCount: 4, angularSpeed: 2.8 },
+      { x: 2110, y: 260, radius: 50, armCount: 3, angularSpeed: -2.9 },
+    ],
+    cores: [
+      { x: 380, y: 380 },
+      { x: 595, y: 325 },
+      { x: 820, y: 210 },
+      { x: 1305, y: 190 },
+      { x: 1555, y: 145 },
+      { x: 2030, y: 350 },
+    ],
+    goal: { x: 2300, y: 276 },
+  },
+];
+
+export class Level {
+  constructor(def, index) {
+    this.index = index;
+    this.name = def.name;
+    this.width = def.width;
+    this.height = def.height;
+    this.spawn = { ...def.spawn };
+    this.ambientWind = { ...def.ambientWind };
+
+    this.platforms = def.platforms.map((p) => new Platform(p));
+    this.windZones = def.windZones.map((w) => new WindZone(w));
+    this.spikes = def.spikes.map((s) => new CryoSpike(s));
+    this.anemometers = def.anemometers.map((a) => new RotatingAnemometer(a));
+    this.cores = def.cores.map((c) => new CryoCore(c));
+    this.goal = new BeaconGoal(def.goal);
+  }
+
+  get collectedCores() {
+    return this.cores.filter((c) => c.collected).length;
+  }
+
+  get totalCores() {
+    return this.cores.length;
+  }
+
+  get isBeaconUnlocked() {
+    return this.collectedCores >= this.totalCores;
+  }
+
+  update(dt) {
+    for (const plat of this.platforms) plat.update(dt);
+    for (const wz of this.windZones) wz.update(dt);
+    for (const anem of this.anemometers) anem.update(dt);
+    for (const core of this.cores) core.update(dt);
+    this.goal.update(dt, this.isBeaconUnlocked);
+  }
+
+  draw(ctx) {
+    for (const wz of this.windZones) wz.draw(ctx);
+    for (const plat of this.platforms) plat.draw(ctx);
+    for (const spike of this.spikes) spike.draw(ctx);
+    for (const anem of this.anemometers) anem.draw(ctx);
+    for (const core of this.cores) core.draw(ctx);
+    this.goal.draw(ctx, this.isBeaconUnlocked, this.collectedCores, this.totalCores);
+  }
+}
+
+export function createLevel(index) {
+  const safeIndex = Math.max(0, Math.min(LEVEL_DEFINITIONS.length - 1, index));
+  return new Level(LEVEL_DEFINITIONS[safeIndex], safeIndex);
+}
