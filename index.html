@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Cryo Anemometer — Glacial Wind Calibration</title>
+  <title>CRYO ANEMOMETER — Restore the Frozen Wind System</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -48,28 +48,159 @@
       <div id="canvas-wrapper" class="canvas-wrapper">
         <canvas id="game-canvas" width="960" height="540" aria-label="Cryo Anemometer Game Canvas"></canvas>
 
-        <!-- Start Menu Overlay -->
-        <section id="screen-start" class="overlay-card">
-          <div class="badge">CRYO-METEOROLOGY DIVISION</div>
-          <h1>CRYO ANEMOMETER</h1>
+        <!-- Futuristic Main Menu Overlay -->
+        <section id="screen-start" class="menu-shell overlay-panel is-active" aria-label="Main Menu">
+          <div class="title-lockup">
+            <div class="badge badge-pulse">CRYO-METEOROLOGY LAB // MK-IV</div>
+            <h1 class="game-title">CRYO ANEMOMETER</h1>
+            <p class="game-subtitle">RESTORE THE FROZEN WIND SYSTEM</p>
+          </div>
+
+          <nav class="menu-nav" aria-label="Primary Menu">
+            <button id="btn-start" class="menu-btn menu-btn-primary" type="button">
+              <span class="menu-btn-idx">01</span>
+              <span class="menu-btn-label">Play Game</span>
+              <span class="menu-btn-arrow">▸</span>
+            </button>
+            <button id="btn-menu-levels" class="menu-btn" type="button">
+              <span class="menu-btn-idx">02</span>
+              <span class="menu-btn-label">Level Selection</span>
+              <span class="menu-btn-arrow">▸</span>
+            </button>
+            <button id="btn-menu-howto" class="menu-btn" type="button">
+              <span class="menu-btn-idx">03</span>
+              <span class="menu-btn-label">How to Play</span>
+              <span class="menu-btn-arrow">▸</span>
+            </button>
+            <button id="btn-menu-settings" class="menu-btn" type="button">
+              <span class="menu-btn-idx">04</span>
+              <span class="menu-btn-label">Settings</span>
+              <span class="menu-btn-arrow">▸</span>
+            </button>
+            <button id="btn-menu-credits" class="menu-btn" type="button">
+              <span class="menu-btn-idx">05</span>
+              <span class="menu-btn-label">Credits</span>
+              <span class="menu-btn-arrow">▸</span>
+            </button>
+          </nav>
+
+          <div class="telemetry-strip">
+            <span>LAB NODE: ARCTIC-04</span>
+            <span class="dot-sep">•</span>
+            <span>CORE TEMP: -196°C</span>
+            <span class="dot-sep">•</span>
+            <span id="menu-audio-status">AUDIO: ONLINE</span>
+          </div>
+        </section>
+
+        <!-- Story Intro & Interactive Tutorial Overlay -->
+        <section id="screen-story" class="overlay-card story-card overlay-panel is-hidden" aria-label="Story Introduction and Tutorial">
+          <div class="story-header">
+            <span id="story-badge" class="badge">STORY BRIEFING</span>
+            <button id="btn-story-skip" class="btn btn-ghost btn-compact" type="button">Skip Intro ✕</button>
+          </div>
+
+          <h2 id="story-title">The Wind System Is Frozen</h2>
+          <p id="story-text" class="story-text"></p>
+
+          <div class="tutorial-stage">
+            <canvas id="tutorial-canvas" width="480" height="185" aria-label="Interactive Tutorial Simulation"></canvas>
+            <div id="tutorial-status" class="tutorial-status"></div>
+          </div>
+
+          <div id="tutorial-controls" class="tutorial-controls"></div>
+
+          <div class="story-footer">
+            <button id="btn-story-prev" class="btn btn-secondary btn-compact" type="button">← Back</button>
+            <div id="story-dots" class="story-dots" aria-hidden="true"></div>
+            <button id="btn-story-next" class="btn btn-primary btn-compact" type="button">Start Tutorial →</button>
+          </div>
+        </section>
+
+        <!-- Level Selection Overlay -->
+        <section id="screen-levels" class="overlay-card overlay-panel is-hidden" aria-label="Level Selection">
+          <div class="badge">SECTOR DEPLOYMENT</div>
+          <h2>Level Selection</h2>
+          <p class="subtitle">Select a cryogenic wind tunnel sector to calibrate.</p>
+          <div id="level-grid" class="level-grid"></div>
+          <div class="actions">
+            <button id="btn-levels-back" class="btn btn-secondary" type="button">Back to Menu</button>
+          </div>
+        </section>
+
+        <!-- How to Play Overlay -->
+        <section id="screen-howto" class="overlay-card overlay-panel is-hidden" aria-label="How to Play">
+          <div class="badge">PROBE BRIEFING</div>
+          <h2>How to Play</h2>
           <p class="subtitle">
-            Pilot the <strong>MK-IV Wind Probe</strong> through sub-zero gale tunnels, ride thermal updrafts,
-            dodge spinning anemometer blades, and collect cryo-cores to calibrate each station beacon.
+            Pilot the <strong>MK-IV Wind Probe</strong> through sub-zero laboratory chambers, ride glowing
+            updrafts, collect all <strong>Cryo-Cores</strong>, and reach the calibration beacon.
           </p>
           <div class="controls-grid">
-            <div class="control-item"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer</span></div>
-            <div class="control-item"><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> <span>Jump / Thruster</span></div>
-            <div class="control-item"><kbd>Shift</kbd> / <kbd>K</kbd> <span>Cryo-Dash</span></div>
-            <div class="control-item"><kbd>P</kbd> / <kbd>R</kbd> <span>Pause / Retry</span></div>
+            <div class="control-item"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer Probe</span></div>
+            <div class="control-item"><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> <span>Jump &amp; Air Thruster</span></div>
+            <div class="control-item"><kbd>Shift</kbd> / <kbd>K</kbd> <span>Cryo-Dash Burst</span></div>
+            <div class="control-item"><kbd>P</kbd> / <kbd>R</kbd> <span>Pause / Quick Retry</span></div>
+          </div>
+          <div class="legend-grid">
+            <div class="legend-item"><span class="legend-swatch swatch-core"></span>Collect all Cryo-Cores to unlock the exit Beacon</div>
+            <div class="legend-item"><span class="legend-swatch swatch-wind"></span>Use glowing Wind Streams to gain lift and cross chasms</div>
+            <div class="legend-item"><span class="legend-swatch swatch-hazard"></span>Avoid spinning Anemometer Blades and Cryo-Spikes</div>
           </div>
           <div class="actions">
-            <button id="btn-start" class="btn btn-primary" type="button">Launch Probe</button>
-            <button id="btn-start-mute" class="btn btn-secondary" type="button">Sound: On</button>
+            <button id="btn-open-tutorial" class="btn btn-primary" type="button">Interactive Tutorial</button>
+            <button id="btn-howto-back" class="btn btn-secondary" type="button">Back to Menu</button>
+          </div>
+        </section>
+
+        <!-- Settings Overlay -->
+        <section id="screen-settings" class="overlay-card overlay-panel is-hidden" aria-label="Settings">
+          <div class="badge">SYSTEM CONFIGURATION</div>
+          <h2>Settings</h2>
+          <div class="settings-list">
+            <label class="setting-row" for="setting-volume">
+              <span>Master Volume</span>
+              <div class="setting-control">
+                <input id="setting-volume" type="range" min="0" max="100" value="65" />
+                <span id="setting-volume-val" class="setting-val">65%</span>
+              </div>
+            </label>
+            <div class="setting-row">
+              <span>Sound Effects</span>
+              <button id="btn-start-mute" class="btn btn-secondary btn-compact" type="button">Sound: On</button>
+            </div>
+            <div class="setting-row">
+              <span>Snow &amp; Frost Density</span>
+              <button id="btn-setting-snow" class="btn btn-secondary btn-compact" type="button">High</button>
+            </div>
+            <div class="setting-row">
+              <span>Camera Impact Shake</span>
+              <button id="btn-setting-shake" class="btn btn-secondary btn-compact" type="button">On</button>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btn-settings-back" class="btn btn-primary" type="button">Save &amp; Back</button>
+          </div>
+        </section>
+
+        <!-- Credits Overlay -->
+        <section id="screen-credits" class="overlay-card overlay-panel is-hidden" aria-label="Credits">
+          <div class="badge">FACILITY ARCHIVE</div>
+          <h2>Credits</h2>
+          <div class="credits-block">
+            <div class="credit-row"><span class="credit-role">GAME DESIGN &amp; CODE</span><span class="credit-val">Cryo Anemometer Team</span></div>
+            <div class="credit-row"><span class="credit-role">GRAPHICS ENGINE</span><span class="credit-val">HTML5 Canvas 2D + CSS3</span></div>
+            <div class="credit-row"><span class="credit-role">SYNTHESIS &amp; SFX</span><span class="credit-val">Procedural Web Audio API</span></div>
+            <div class="credit-row"><span class="credit-role">PHYSICS &amp; WIND FIELD</span><span class="credit-val">Custom ES6 Simulation</span></div>
+          </div>
+          <p class="subtitle">Thank you for playing <strong>CRYO ANEMOMETER</strong>.</p>
+          <div class="actions">
+            <button id="btn-credits-back" class="btn btn-secondary" type="button">Back to Menu</button>
           </div>
         </section>
 
         <!-- Pause Overlay -->
-        <section id="screen-pause" class="overlay-card hidden">
+        <section id="screen-pause" class="overlay-card overlay-panel is-hidden">
           <div class="badge">SYSTEM PAUSED</div>
           <h2>Calibration Halted</h2>
           <p id="pause-sector-name" class="subtitle"></p>
@@ -81,7 +212,7 @@
         </section>
 
         <!-- Level Complete Overlay -->
-        <section id="screen-level-complete" class="overlay-card hidden">
+        <section id="screen-level-complete" class="overlay-card overlay-panel is-hidden">
           <div class="badge">BEACON CALIBRATED</div>
           <h2 id="complete-title">Sector Complete</h2>
           <div class="stats-row">
@@ -105,7 +236,7 @@
         </section>
 
         <!-- Game Over / Victory Overlay -->
-        <section id="screen-end" class="overlay-card hidden">
+        <section id="screen-end" class="overlay-card overlay-panel is-hidden">
           <div id="end-badge" class="badge">MISSION STATUS</div>
           <h2 id="end-title">Probe Lost</h2>
           <p id="end-message" class="subtitle"></p>

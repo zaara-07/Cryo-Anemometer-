@@ -1,9 +1,9 @@
 import { AudioManager } from './audio.js';
 import { LEVEL_DEFINITIONS, createLevel } from './levels.js';
-import { ParticleSystem } from './obstacles.js';
+import { CryoLabBackdrop, ParticleSystem } from './obstacles.js';
 import { PhysicsEngine, clamp, lerp } from './physics.js';
 import { Player } from './player.js';
-import { UIManager } from './ui.js';
+import { StoryTutorialController, UIManager } from './ui.js';
 
 export const LOGICAL_WIDTH = 960;
 export const LOGICAL_HEIGHT = 540;
@@ -16,8 +16,10 @@ export class Game {
     this.audio = new AudioManager();
     this.physics = new PhysicsEngine();
     this.particles = new ParticleSystem();
+    this.labBackdrop = new CryoLabBackdrop(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    this.state = 'start'; // 'start' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
+    this.state = 'start'; // 'start' | 'story' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
+    this.hasSeenIntro = false;
     this.levelIndex = 0;
     this.level = createLevel(0);
     this.player = new Player(this.level.spawn.x, this.level.spawn.y);
@@ -29,12 +31,18 @@ export class Game {
     this.totalCoresCollected = 0;
     this.sectorsCleared = 0;
 
-    this.snowflakes = Array.from({ length: 65 }, () => ({
+    this.settings = {
+      snowMode: 'high', // 'high' | 'low' | 'off'
+      shakeEnabled: true,
+    };
+
+    this.snowflakes = Array.from({ length: 90 }, () => ({
       x: Math.random() * LOGICAL_WIDTH,
       y: Math.random() * LOGICAL_HEIGHT,
-      r: 1 + Math.random() * 2.2,
-      speedY: 18 + Math.random() * 34,
-      speedX: -12 + Math.random() * 24,
+      r: 1 + Math.random() * 2.4,
+      speedY: 18 + Math.random() * 38,
+      speedX: -14 + Math.random() * 28,
+      glow: Math.random() < 0.25,
     }));
 
     this.input = {
@@ -47,7 +55,10 @@ export class Game {
     };
 
     this.ui = new UIManager({
-      onStart: () => this.startNewGame(),
+      onStart: () => (this.hasSeenIntro ? this.startLevel(0) : this.openStoryIntro()),
+      onOpenStory: () => this.openStoryIntro(),
+      onSelectLevel: (idx) => this.startLevel(idx),
+      onMenuNavigate: () => this.audio.playClick(),
       onResume: () => this.resumeGame(),
       onRestartLevel: () => this.restartCurrentLevel(),
       onNextLevel: () => this.advanceLevel(),
@@ -55,6 +66,9 @@ export class Game {
       onMainMenu: () => this.returnToMenu(),
       onTogglePause: () => this.togglePause(),
       onToggleMute: () => this.toggleMute(),
+      onVolumeChange: (val) => this.audio.setVolume(val),
+      onToggleSnow: () => this.cycleSnowMode(),
+      onToggleShake: () => this.toggleShake(),
       onTouchInput: (key, isDown, triggerKey) => {
         this.audio.unlock();
         this.input[key] = isDown;
@@ -64,7 +78,21 @@ export class Game {
       },
     });
 
+    this.storyTutorial = new StoryTutorialController({
+      audio: this.audio,
+      onComplete: () => {
+        this.hasSeenIntro = true;
+        this.startLevel(0);
+      },
+    });
+
+    this.ui.populateLevels(LEVEL_DEFINITIONS);
     this.ui.setMuted(this.audio.muted);
+    this.ui.setSettingsUI({
+      volume: this.audio.volume,
+      snowMode: this.settings.snowMode,
+      shakeEnabled: this.settings.shakeEnabled,
+    });
     this.ui.showScreen('start');
 
     this._lastTime = 0;
@@ -81,6 +109,15 @@ export class Game {
 
       if (e.repeat) return;
 
+      if (this.state === 'story') {
+        if (e.code === 'Escape') {
+          this.storyTutorial.finish();
+          return;
+        }
+        this.storyTutorial.handleKeyDown(e.code);
+        return;
+      }
+
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = true;
       if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
@@ -95,6 +132,8 @@ export class Game {
       if (e.code === 'KeyP' || e.code === 'Escape') {
         if (this.state === 'playing' || this.state === 'paused') {
           this.togglePause();
+        } else if (this.state === 'start' && this.ui.activeMenuSubscreen && e.code === 'Escape') {
+          this.ui.closeSubscreen();
         }
       } else if (e.code === 'KeyR' && this.state === 'playing') {
         this.restartCurrentLevel();
@@ -104,6 +143,9 @@ export class Game {
     });
 
     window.addEventListener('keyup', (e) => {
+      if (this.state === 'story') {
+        this.storyTutorial.handleKeyUp(e.code);
+      }
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = false;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = false;
       if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') this.input.jump = false;
@@ -139,12 +181,25 @@ export class Game {
     this._rafId = requestAnimationFrame(tick);
   }
 
-  startNewGame() {
+  openStoryIntro() {
     this.audio.playClick();
-    this.levelIndex = 0;
+    this.state = 'story';
+    this.audio.updateWindIntensity(0, false);
+    this.ui.showScreen('story');
+    this.storyTutorial.start();
+  }
+
+  startNewGame() {
+    this.startLevel(0);
+  }
+
+  startLevel(index = 0) {
+    this.storyTutorial.stop();
+    this.audio.playClick();
+    this.levelIndex = index;
     this.totalCoresCollected = 0;
     this.sectorsCleared = 0;
-    this.loadLevel(0, true);
+    this.loadLevel(index, true);
     this.state = 'playing';
     this.ui.showScreen('playing');
   }
@@ -220,11 +275,35 @@ export class Game {
     if (!muted) this.audio.playClick();
   }
 
+  cycleSnowMode() {
+    this.audio.playClick();
+    const order = ['high', 'low', 'off'];
+    const next = order[(order.indexOf(this.settings.snowMode) + 1) % order.length];
+    this.settings.snowMode = next;
+    this.ui.setSettingsUI({
+      volume: this.audio.volume,
+      snowMode: this.settings.snowMode,
+      shakeEnabled: this.settings.shakeEnabled,
+    });
+  }
+
+  toggleShake() {
+    this.audio.playClick();
+    this.settings.shakeEnabled = !this.settings.shakeEnabled;
+    this.ui.setSettingsUI({
+      volume: this.audio.volume,
+      snowMode: this.settings.snowMode,
+      shakeEnabled: this.settings.shakeEnabled,
+    });
+  }
+
   _handleDamage(respawnOnHit = false) {
     const damaged = this.player.takeDamage(this.particles, this.audio);
     if (!damaged) return;
 
-    this.shakeTimer = 0.22;
+    if (this.settings.shakeEnabled) {
+      this.shakeTimer = 0.22;
+    }
 
     if (this.player.lives <= 0) {
       this.state = 'gameOver';
@@ -242,6 +321,14 @@ export class Game {
 
   update(dt) {
     this._updateSnow(dt);
+
+    if (this.state === 'start' || this.state === 'story') {
+      this.labBackdrop.update(dt);
+    }
+
+    if (this.state === 'story') {
+      this.storyTutorial.update(dt);
+    }
 
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
@@ -296,6 +383,18 @@ export class Game {
           const pushDir = this.player.x + this.player.w * 0.5 < anem.x ? -1 : 1;
           this.player.vx = pushDir * 240;
           this.player.vy = -260;
+          break;
+        }
+      }
+    }
+
+    if (this.state === 'playing') {
+      for (const emp of this.level.emps) {
+        if (emp.hitsBody(this.player)) {
+          this._handleDamage(false);
+          const pushDir = this.player.x + this.player.w * 0.5 < emp.x ? -1 : 1;
+          this.player.vx = pushDir * 220;
+          this.player.vy = -220;
           break;
         }
       }
@@ -386,6 +485,13 @@ export class Game {
     ctx.save();
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
 
+    if (this.state === 'start' || this.state === 'story') {
+      this.labBackdrop.draw(ctx);
+      this._drawSnow(ctx);
+      ctx.restore();
+      return;
+    }
+
     // Sky gradient
     const sky = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
     sky.addColorStop(0, '#040d1a');
@@ -398,12 +504,7 @@ export class Game {
     this._drawMountains(ctx);
 
     // Ambient snowfall
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
-    for (const flake of this.snowflakes) {
-      ctx.beginPath();
-      ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    this._drawSnow(ctx);
 
     // World space transform with optional impact shake
     const shakeX = this.shakeTimer > 0 ? (Math.random() - 0.5) * 10 : 0;
@@ -426,6 +527,19 @@ export class Game {
     }
 
     ctx.restore();
+  }
+
+  _drawSnow(ctx) {
+    if (this.settings.snowMode === 'off') return;
+    const limit = this.settings.snowMode === 'low' ? 36 : this.snowflakes.length;
+
+    for (let i = 0; i < limit; i++) {
+      const flake = this.snowflakes[i];
+      ctx.fillStyle = flake.glow ? 'rgba(94, 234, 212, 0.65)' : 'rgba(224, 242, 254, 0.55)';
+      ctx.beginPath();
+      ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   _drawMountains(ctx) {

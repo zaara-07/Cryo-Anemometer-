@@ -1,5 +1,627 @@
 /**
- * DOM HUD, overlay screens, and responsive mobile touch control bindings.
+ * Interactive Story Introduction & 5-step Cryo-Lab Tutorial simulation.
+ */
+export class StoryTutorialController {
+  constructor({ audio, onComplete }) {
+    this.audio = audio;
+    this.onComplete = onComplete;
+
+    this.canvas = document.getElementById('tutorial-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.badgeEl = document.getElementById('story-badge');
+    this.titleEl = document.getElementById('story-title');
+    this.textEl = document.getElementById('story-text');
+    this.statusEl = document.getElementById('tutorial-status');
+    this.controlsEl = document.getElementById('tutorial-controls');
+    this.dotsEl = document.getElementById('story-dots');
+    this.btnPrev = document.getElementById('btn-story-prev');
+    this.btnNext = document.getElementById('btn-story-next');
+    this.btnSkip = document.getElementById('btn-story-skip');
+
+    this.active = false;
+    this.step = 0;
+    this.totalSteps = 6;
+    this.time = 0;
+
+    // Interactive simulation state
+    this.rotorSpeed = 0.6;
+    this.rotorAngle = 0;
+    this.rotorSpinDir = 0;
+
+    this.valveOpen = false;
+    this.valveAngle = 0;
+    this.iceBlockage = 1;
+
+    this.gaugeWind = 21.0;
+
+    this.fractureMode = 'idle'; // 'idle' | 'fall' | 'safe'
+    this.fractureTimer = 0;
+
+    this.empTimer = 0;
+    this.empDashing = false;
+    this.empDashTimer = 0;
+    this.empResult = 'WAIT';
+
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    this.btnPrev.addEventListener('click', () => {
+      if (this.step > 0) {
+        this.audio.playClick();
+        this.setStep(this.step - 1);
+      }
+    });
+
+    this.btnNext.addEventListener('click', () => {
+      this.audio.playClick();
+      if (this.step < this.totalSteps - 1) {
+        this.setStep(this.step + 1);
+      } else {
+        this.finish();
+      }
+    });
+
+    this.btnSkip.addEventListener('click', () => {
+      this.audio.playClick();
+      this.finish();
+    });
+
+    this.canvas.addEventListener('click', () => {
+      this.audio.unlock();
+      if (this.step === 1) {
+        this.rotorSpeed = Math.min(9, this.rotorSpeed + 2.4);
+        this.audio.playJump(false);
+      } else if (this.step === 2) {
+        this._toggleValve();
+      } else if (this.step === 4) {
+        this._triggerFracture('safe');
+      } else if (this.step === 5) {
+        this._triggerEmpDash();
+      }
+    });
+  }
+
+  start() {
+    this.active = true;
+    this.setStep(0);
+  }
+
+  stop() {
+    this.active = false;
+    this.rotorSpinDir = 0;
+  }
+
+  finish() {
+    this.stop();
+    this.onComplete();
+  }
+
+  handleKeyDown(code) {
+    if (!this.active) return false;
+    if (this.step === 1) {
+      if (code === 'ArrowLeft' || code === 'KeyA') this.rotorSpinDir = -1;
+      if (code === 'ArrowRight' || code === 'KeyD') this.rotorSpinDir = 1;
+    } else if (this.step === 2 && code === 'Space') {
+      this._toggleValve();
+    } else if (this.step === 3) {
+      if (code === 'ArrowLeft' || code === 'KeyA') this._adjustGauge(-2);
+      if (code === 'ArrowRight' || code === 'KeyD') this._adjustGauge(2);
+    } else if (this.step === 4 && code === 'Space') {
+      this._triggerFracture('safe');
+    } else if (this.step === 5 && (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyK')) {
+      this._triggerEmpDash();
+    }
+    return false;
+  }
+
+  handleKeyUp(code) {
+    if (this.step === 1 && ['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD'].includes(code)) {
+      this.rotorSpinDir = 0;
+    }
+  }
+
+  _toggleValve() {
+    this.valveOpen = !this.valveOpen;
+    this.audio.playClick();
+  }
+
+  _adjustGauge(delta) {
+    this.gaugeWind = Math.max(0, Math.min(24, this.gaugeWind + delta));
+    this.audio.playClick();
+  }
+
+  _triggerFracture(mode) {
+    this.fractureMode = mode;
+    this.fractureTimer = 0;
+    if (mode === 'safe') this.audio.playJump(false);
+    else this.audio.playClick();
+  }
+
+  _triggerEmpDash() {
+    if (this.empDashing) return;
+    this.empDashing = true;
+    this.empDashTimer = 0.42;
+    this.audio.playDash();
+  }
+
+  setStep(index) {
+    this.step = Math.max(0, Math.min(this.totalSteps - 1, index));
+    this.time = 0;
+    this.rotorSpeed = 0.8;
+    this.valveOpen = false;
+    this.iceBlockage = 1;
+    this.gaugeWind = 21.0;
+    this.fractureMode = 'idle';
+    this.fractureTimer = 0;
+    this.empTimer = 1.2;
+    this.empDashing = false;
+    this.empResult = 'WATCH PULSE';
+
+    const meta = [
+      {
+        badge: 'STORY BRIEFING',
+        title: 'The Wind System Is Frozen',
+        text: 'The cryogenic storage facility has lost its wind-control system. Freezing mist is locking down the reactors. Pilot the MK-IV Probe to repair five different sections of the facility.',
+        next: 'Start Tutorial →',
+      },
+      {
+        badge: 'TUTORIAL 1 / 5 • CUP ROTORS',
+        title: 'Rotate the Cup Rotors',
+        text: 'Cup rotors catch air and power the wind tunnels. Hold Spin Left or Spin Right (or press A / D) to spin the rotor fast and build airflow.',
+        next: 'Next: Frost Valves →',
+      },
+      {
+        badge: 'TUTORIAL 2 / 5 • FROST VALVES',
+        title: 'Control Frost Valves',
+        text: 'Frost valves open and close cold air pipes. Click Turn Valve (or press Space) to open the valve and melt the ice blocking the tunnel.',
+        next: 'Next: Wind Gauges →',
+      },
+      {
+        badge: 'TUTORIAL 3 / 5 • WIND GAUGES',
+        title: 'Read Wind-Speed Gauges',
+        text: 'Check the wind gauge before entering a tunnel. Green (8 to 16 m/s) is safe. Red means dangerous gale force. Adjust the flow into the green zone.',
+        next: 'Next: Ice Fractures →',
+      },
+      {
+        badge: 'TUTORIAL 4 / 5 • ICE FRACTURES',
+        title: 'Avoid Ice Fractures',
+        text: 'Cracked gray ledges are ice fractures. They shake and break 0.5 seconds after you touch them. Keep moving and jump early before they shatter!',
+        next: 'Next: EMP Pulses →',
+      },
+      {
+        badge: 'TUTORIAL 5 / 5 • EMP PULSES',
+        title: 'How EMP Pulses Work',
+        text: 'Overloaded coils fire pink EMP shockwaves. Watch the dotted circle charge up, then step outside or press Cryo-Dash (Shift) to pass through safely.',
+        next: 'Start Mission →',
+      },
+    ][this.step];
+
+    this.badgeEl.textContent = meta.badge;
+    this.titleEl.textContent = meta.title;
+    this.textEl.textContent = meta.text;
+    this.btnNext.textContent = meta.next;
+    this.btnPrev.style.visibility = this.step === 0 ? 'hidden' : 'visible';
+
+    this._renderDots();
+    this._renderStepControls();
+  }
+
+  _renderDots() {
+    this.dotsEl.innerHTML = '';
+    for (let i = 0; i < this.totalSteps; i++) {
+      const dot = document.createElement('span');
+      dot.className = `story-dot${i === this.step ? ' active' : ''}`;
+      this.dotsEl.appendChild(dot);
+    }
+  }
+
+  _renderStepControls() {
+    this.controlsEl.innerHTML = '';
+    const makeBtn = (label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `btn btn-compact ${cls}`;
+      b.textContent = label;
+      b.addEventListener('click', () => {
+        this.audio.unlock();
+        onClick();
+      });
+      this.controlsEl.appendChild(b);
+      return b;
+    };
+
+    if (this.step === 0) {
+      const info = document.createElement('span');
+      info.className = 'hud-label';
+      info.textContent = '5 FACILITY SECTIONS OFFLINE — READY FOR REPAIR';
+      this.controlsEl.appendChild(info);
+    } else if (this.step === 1) {
+      const btnL = makeBtn('⟲ Spin Left (A)', 'btn-secondary', () => {
+        this.rotorSpeed = Math.min(9.5, this.rotorSpeed + 2.5);
+        this.audio.playJump(false);
+      });
+      const btnR = makeBtn('⟳ Spin Right (D)', 'btn-primary', () => {
+        this.rotorSpeed = Math.min(9.5, this.rotorSpeed + 2.5);
+        this.audio.playJump(false);
+      });
+      btnL.addEventListener('pointerdown', () => { this.rotorSpinDir = -1; });
+      btnL.addEventListener('pointerup', () => { this.rotorSpinDir = 0; });
+      btnL.addEventListener('pointerleave', () => { this.rotorSpinDir = 0; });
+      btnR.addEventListener('pointerdown', () => { this.rotorSpinDir = 1; });
+      btnR.addEventListener('pointerup', () => { this.rotorSpinDir = 0; });
+      btnR.addEventListener('pointerleave', () => { this.rotorSpinDir = 0; });
+    } else if (this.step === 2) {
+      makeBtn('Turn Frost Valve (Space)', 'btn-primary', () => this._toggleValve());
+    } else if (this.step === 3) {
+      makeBtn('− Lower Wind', 'btn-secondary', () => this._adjustGauge(-2.5));
+      makeBtn('+ Raise Wind', 'btn-primary', () => this._adjustGauge(2.5));
+    } else if (this.step === 4) {
+      makeBtn('Test Fracture (Break)', 'btn-secondary', () => this._triggerFracture('fall'));
+      makeBtn('Jump Safely (Space)', 'btn-primary', () => this._triggerFracture('safe'));
+    } else if (this.step === 5) {
+      makeBtn('⚡ Cryo-Dash (Shift)', 'btn-primary', () => this._triggerEmpDash());
+      makeBtn('Reset Pulse', 'btn-secondary', () => {
+        this.empTimer = 1.4;
+        this.empResult = 'WATCH PULSE';
+      });
+    }
+  }
+
+  update(dt) {
+    if (!this.active) return;
+    this.time += dt;
+
+    if (this.step === 1) {
+      if (this.rotorSpinDir !== 0) {
+        this.rotorSpeed = Math.min(10, this.rotorSpeed + 9 * dt);
+      } else {
+        this.rotorSpeed = Math.max(0.6, this.rotorSpeed - 1.8 * dt);
+      }
+      const dir = this.rotorSpinDir !== 0 ? this.rotorSpinDir : 1;
+      this.rotorAngle += this.rotorSpeed * dir * dt;
+      const pct = Math.round(((this.rotorSpeed - 0.6) / 9.4) * 100);
+      this.statusEl.textContent = pct >= 65 ? `AIRFLOW POWER: ${pct}% (READY)` : `AIRFLOW POWER: ${pct}%`;
+    } else if (this.step === 2) {
+      const targetAngle = this.valveOpen ? Math.PI * 0.5 : 0;
+      this.valveAngle += (targetAngle - this.valveAngle) * Math.min(1, 10 * dt);
+      this.iceBlockage = this.valveOpen
+        ? Math.max(0, this.iceBlockage - 1.4 * dt)
+        : Math.min(1, this.iceBlockage + 0.55 * dt);
+      this.statusEl.textContent = this.valveOpen
+        ? (this.iceBlockage < 0.15 ? 'VALVE OPEN • PIPE CLEAR' : 'MELTING ICE...')
+        : 'VALVE CLOSED • ICE FORMING';
+    } else if (this.step === 3) {
+      const safe = this.gaugeWind >= 8 && this.gaugeWind <= 16;
+      const zone = this.gaugeWind < 8 ? 'LOW' : safe ? 'SAFE ZONE' : 'DANGER';
+      this.statusEl.textContent = `${this.gaugeWind.toFixed(1)} m/s • ${zone}`;
+    } else if (this.step === 4) {
+      if (this.fractureMode !== 'idle') {
+        this.fractureTimer += dt;
+        if (this.fractureTimer > 2.4) {
+          this.fractureMode = 'idle';
+          this.fractureTimer = 0;
+        }
+      }
+      this.statusEl.textContent =
+        this.fractureMode === 'fall'
+          ? 'ICE SHATTERED AFTER 0.5s!'
+          : this.fractureMode === 'safe'
+            ? 'CLEAN JUMP! SAFE LANDING'
+            : 'CLICK A TEST BELOW';
+    } else if (this.step === 5) {
+      this.empTimer = (this.empTimer + dt) % 2.8;
+      if (this.empDashing) {
+        this.empDashTimer -= dt;
+        if (this.empDashTimer <= 0) this.empDashing = false;
+      }
+      if (this.empTimer >= 2.2) {
+        const waveR = ((this.empTimer - 2.2) / 0.6) * 150;
+        if (Math.abs(waveR - 95) < 18) {
+          this.empResult = this.empDashing ? 'DASHED THROUGH! SAFE' : 'PULSE HIT! TRY DASH';
+        }
+      }
+      this.statusEl.textContent = this.empResult;
+    } else {
+      this.statusEl.textContent = '5 SECTIONS TO REPAIR';
+    }
+
+    this.draw();
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#04101f';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle blueprint grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 24; x < w; x += 32) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 24; y < h; y += 32) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    if (this.step === 0) this._drawStoryMap(ctx, w, h);
+    else if (this.step === 1) this._drawRotorDemo(ctx, w, h);
+    else if (this.step === 2) this._drawValveDemo(ctx, w, h);
+    else if (this.step === 3) this._drawGaugeDemo(ctx, w, h);
+    else if (this.step === 4) this._drawFractureDemo(ctx, w, h);
+    else if (this.step === 5) this._drawEmpDemo(ctx, w, h);
+  }
+
+  _drawStoryMap(ctx, w, h) {
+    const nodes = [
+      { x: 64, y: 112, label: '01 DRIFT' },
+      { x: 152, y: 68, label: '02 SHEAR' },
+      { x: 240, y: 116, label: '03 VORTEX' },
+      { x: 328, y: 70, label: '04 SQUALL' },
+      { x: 416, y: 108, label: '05 STORM' },
+    ];
+
+    // Frozen pipeline connecting all 5 sections
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    nodes.forEach((n, i) => (i === 0 ? ctx.moveTo(n.x, n.y) : ctx.lineTo(n.x, n.y)));
+    ctx.stroke();
+
+    // Pulsing signal scanning along the line
+    const scanX = 64 + ((this.time * 95) % 352);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(scanX, 92, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    nodes.forEach((n, i) => {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 3.5 - i * 0.7);
+      ctx.fillStyle = `rgba(251, 113, 133, ${0.2 + 0.3 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0b2239';
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '700 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(n.label, n.x, n.y + 32);
+    });
+  }
+
+  _drawRotorDemo(ctx, w, h) {
+    const cx = 165;
+    const cy = h * 0.52;
+
+    // Airflow wind lines on right
+    const power = Math.max(0, Math.min(1, (this.rotorSpeed - 0.6) / 8));
+    for (let i = 0; i < 6; i++) {
+      const y = 45 + i * 20;
+      const offset = (this.time * (90 + power * 260) + i * 35) % 210;
+      ctx.strokeStyle = `rgba(94, 234, 212, ${0.18 + power * 0.7})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(240 + offset, y);
+      ctx.lineTo(270 + offset, y);
+      ctx.stroke();
+    }
+
+    // 3-cup rotor
+    for (let i = 0; i < 3; i++) {
+      const a = this.rotorAngle + (i * Math.PI * 2) / 3;
+      const tx = cx + Math.cos(a) * 58;
+      const ty = cy + Math.sin(a) * 58;
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      ctx.fillStyle = power > 0.5 ? '#5eead4' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#0f2942';
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Power meter bar
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.fillRect(260, 22, 180, 12);
+    ctx.fillStyle = power > 0.6 ? '#5eead4' : '#38bdf8';
+    ctx.fillRect(260, 22, 180 * power, 12);
+  }
+
+  _drawValveDemo(ctx, w, h) {
+    const cy = h * 0.5;
+    // Pipe body
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(40, cy - 18, w - 80, 36);
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(40, cy - 18, w - 80, 36);
+
+    // Flowing air particles when valve is open
+    if (this.valveOpen) {
+      ctx.fillStyle = '#5eead4';
+      for (let i = 0; i < 8; i++) {
+        const px = 55 + ((this.time * 210 + i * 48) % (w - 110));
+        ctx.beginPath();
+        ctx.arc(px, cy + Math.sin(this.time * 5 + i) * 6, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Ice blockage inside pipe right side
+    if (this.iceBlockage > 0.04) {
+      ctx.fillStyle = `rgba(186, 230, 253, ${0.82 * this.iceBlockage})`;
+      ctx.fillRect(295, cy - 16, 80 * this.iceBlockage, 32);
+    }
+
+    // Interactive rotating valve wheel
+    ctx.save();
+    ctx.translate(w * 0.44, cy);
+    ctx.rotate(this.valveAngle);
+    ctx.strokeStyle = this.valveOpen ? '#5eead4' : '#fb7185';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.moveTo(-28, 0); ctx.lineTo(28, 0);
+    ctx.moveTo(0, -28); ctx.lineTo(0, 28);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawGaugeDemo(ctx, w, h) {
+    const cx = w * 0.5;
+    const cy = h - 32;
+    const r = 92;
+
+    const drawArc = (startFrac, endFrac, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI + startFrac * Math.PI, Math.PI + endFrac * Math.PI);
+      ctx.stroke();
+    };
+
+    drawArc(0, 0.33, '#38bdf8'); // Low
+    drawArc(0.33, 0.67, '#2dd4bf'); // Safe 8-16
+    drawArc(0.67, 1.0, '#fb7185'); // Danger
+
+    const frac = Math.max(0, Math.min(1, this.gaugeWind / 24));
+    const angle = Math.PI + frac * Math.PI;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(angle) * (r - 12), cy + Math.sin(angle) * (r - 12));
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f2942';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _drawFractureDemo(ctx, w, h) {
+    const groundY = 128;
+    // Left solid platform & right safe platform
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(40, groundY, 110, 22);
+    ctx.fillRect(320, groundY, 120, 22);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(40, groundY, 110, 4);
+    ctx.fillRect(320, groundY, 120, 4);
+
+    // Cracked ice fracture bridge in middle
+    const broken = this.fractureMode === 'fall' && this.fractureTimer > 0.75;
+    if (!broken) {
+      const shake = this.fractureMode === 'fall' && this.fractureTimer > 0.25
+        ? (Math.random() - 0.5) * 5
+        : 0;
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(175 + shake, groundY, 120, 20);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(205 + shake, groundY);
+      ctx.lineTo(222 + shake, groundY + 14);
+      ctx.moveTo(255 + shake, groundY + 20);
+      ctx.lineTo(242 + shake, groundY + 5);
+      ctx.stroke();
+    }
+
+    // Probe position
+    let px = 85;
+    let py = groundY - 26;
+    if (this.fractureMode === 'fall') {
+      const t = this.fractureTimer;
+      px = 85 + Math.min(1, t / 0.5) * 135;
+      if (t > 0.75) py += (t - 0.75) * 140;
+    } else if (this.fractureMode === 'safe') {
+      const t = Math.min(1, this.fractureTimer / 1.2);
+      px = 85 + t * 280;
+      py = groundY - 26 - Math.sin(t * Math.PI) * 58;
+    }
+
+    ctx.fillStyle = '#0f2942';
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.fillRect(px, py, 22, 26);
+    ctx.strokeRect(px, py, 22, 26);
+  }
+
+  _drawEmpDemo(ctx, w, h) {
+    const coilX = 115;
+    const coilY = h * 0.52;
+    const probeX = 210;
+    const probeY = h * 0.52 - 14;
+
+    // Warning boundary
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(coilX, coilY, 130, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Shockwave ring
+    if (this.empTimer >= 2.2) {
+      const waveR = ((this.empTimer - 2.2) / 0.6) * 150;
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(coilX, coilY, waveR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Coil core
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = this.empTimer >= 2.2 ? '#f472b6' : '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(coilX, coilY, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Probe with optional dash shield
+    const dx = this.empDashing ? 42 : 0;
+    if (this.empDashing) {
+      ctx.fillStyle = 'rgba(94, 234, 212, 0.28)';
+      ctx.beginPath();
+      ctx.arc(probeX + dx + 12, probeY + 14, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#0f2942';
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.fillRect(probeX + dx, probeY, 24, 28);
+    ctx.strokeRect(probeX + dx, probeY, 24, 28);
+  }
+}
+
+/**
+ * DOM HUD, animated menu transitions, sub-screens, and responsive touch bindings.
  */
 
 export class UIManager {
@@ -13,11 +635,19 @@ export class UIManager {
     this.hudLives = document.getElementById('hud-lives');
     this.hudDashBar = document.getElementById('hud-dash-bar');
 
-    this.screenStart = document.getElementById('screen-start');
-    this.screenPause = document.getElementById('screen-pause');
-    this.screenComplete = document.getElementById('screen-level-complete');
-    this.screenEnd = document.getElementById('screen-end');
+    this.screens = {
+      start: document.getElementById('screen-start'),
+      story: document.getElementById('screen-story'),
+      levels: document.getElementById('screen-levels'),
+      howto: document.getElementById('screen-howto'),
+      settings: document.getElementById('screen-settings'),
+      credits: document.getElementById('screen-credits'),
+      paused: document.getElementById('screen-pause'),
+      levelComplete: document.getElementById('screen-level-complete'),
+      end: document.getElementById('screen-end'),
+    };
 
+    this.levelGrid = document.getElementById('level-grid');
     this.pauseSectorName = document.getElementById('pause-sector-name');
     this.completeTitle = document.getElementById('complete-title');
     this.completeCores = document.getElementById('complete-cores');
@@ -32,7 +662,14 @@ export class UIManager {
 
     this.btnMute = document.getElementById('btn-mute');
     this.btnStartMute = document.getElementById('btn-start-mute');
+    this.menuAudioStatus = document.getElementById('menu-audio-status');
+    this.volumeSlider = document.getElementById('setting-volume');
+    this.volumeVal = document.getElementById('setting-volume-val');
+    this.btnSnow = document.getElementById('btn-setting-snow');
+    this.btnShake = document.getElementById('btn-setting-shake');
     this.touchControls = document.getElementById('touch-controls');
+
+    this.activeMenuSubscreen = null;
 
     this._bindButtons();
     this._bindTouchControls();
@@ -40,7 +677,21 @@ export class UIManager {
   }
 
   _bindButtons() {
+    // Primary menu navigation
     document.getElementById('btn-start').addEventListener('click', () => this.handlers.onStart());
+    document.getElementById('btn-menu-levels').addEventListener('click', () => this.openSubscreen('levels'));
+    document.getElementById('btn-menu-howto').addEventListener('click', () => this.openSubscreen('howto'));
+    document.getElementById('btn-menu-settings').addEventListener('click', () => this.openSubscreen('settings'));
+    document.getElementById('btn-menu-credits').addEventListener('click', () => this.openSubscreen('credits'));
+    document.getElementById('btn-open-tutorial').addEventListener('click', () => this.handlers.onOpenStory());
+
+    // Back buttons
+    document.getElementById('btn-levels-back').addEventListener('click', () => this.closeSubscreen());
+    document.getElementById('btn-howto-back').addEventListener('click', () => this.closeSubscreen());
+    document.getElementById('btn-settings-back').addEventListener('click', () => this.closeSubscreen());
+    document.getElementById('btn-credits-back').addEventListener('click', () => this.closeSubscreen());
+
+    // Gameplay & end-state buttons
     document.getElementById('btn-resume').addEventListener('click', () => this.handlers.onResume());
     document.getElementById('btn-restart-level').addEventListener('click', () => this.handlers.onRestartLevel());
     document.getElementById('btn-quit-menu').addEventListener('click', () => this.handlers.onMainMenu());
@@ -52,6 +703,15 @@ export class UIManager {
     document.getElementById('btn-pause').addEventListener('click', () => this.handlers.onTogglePause());
     this.btnMute.addEventListener('click', () => this.handlers.onToggleMute());
     this.btnStartMute.addEventListener('click', () => this.handlers.onToggleMute());
+
+    // Settings controls
+    this.volumeSlider.addEventListener('input', (e) => {
+      const val = Number(e.target.value) / 100;
+      this.volumeVal.textContent = `${e.target.value}%`;
+      this.handlers.onVolumeChange(val);
+    });
+    this.btnSnow.addEventListener('click', () => this.handlers.onToggleSnow());
+    this.btnShake.addEventListener('click', () => this.handlers.onToggleShake());
   }
 
   _bindTouchControls() {
@@ -85,6 +745,51 @@ export class UIManager {
     }
   }
 
+  populateLevels(levels) {
+    this.levelGrid.innerHTML = '';
+    levels.forEach((lvl, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-card';
+      const num = String(idx + 1).padStart(2, '0');
+      const shortName = lvl.name.replace(/^Sector\s+\d+:\s*/i, '');
+      const windSpeed = (Math.abs(lvl.ambientWind.x) / 10).toFixed(1);
+      btn.innerHTML = `
+        <span class="level-card-num">SECTOR ${num}</span>
+        <span class="level-card-title">${shortName}</span>
+        <span class="level-card-meta">${lvl.cores.length} Cores • ${windSpeed} m/s</span>
+      `;
+      btn.addEventListener('click', () => this.handlers.onSelectLevel(idx));
+      this.levelGrid.appendChild(btn);
+    });
+  }
+
+  _setPanelVisible(panelEl, visible) {
+    if (!panelEl) return;
+    panelEl.classList.toggle('is-active', visible);
+    panelEl.classList.toggle('is-hidden', !visible);
+  }
+
+  openSubscreen(name) {
+    this.handlers.onMenuNavigate();
+    this.activeMenuSubscreen = name;
+    this._setPanelVisible(this.screens.start, false);
+    this._setPanelVisible(this.screens.levels, name === 'levels');
+    this._setPanelVisible(this.screens.howto, name === 'howto');
+    this._setPanelVisible(this.screens.settings, name === 'settings');
+    this._setPanelVisible(this.screens.credits, name === 'credits');
+  }
+
+  closeSubscreen() {
+    this.handlers.onMenuNavigate();
+    this.activeMenuSubscreen = null;
+    this._setPanelVisible(this.screens.levels, false);
+    this._setPanelVisible(this.screens.howto, false);
+    this._setPanelVisible(this.screens.settings, false);
+    this._setPanelVisible(this.screens.credits, false);
+    this._setPanelVisible(this.screens.start, true);
+  }
+
   updateTouchVisibility(isPlaying = false) {
     const isCoarse = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
     this.touchControls.classList.toggle('hidden', !(isPlaying && isCoarse));
@@ -93,29 +798,41 @@ export class UIManager {
   setMuted(muted) {
     this.btnMute.textContent = muted ? '🔇' : '🔊';
     this.btnStartMute.textContent = muted ? 'Sound: Off' : 'Sound: On';
+    if (this.menuAudioStatus) {
+      this.menuAudioStatus.textContent = muted ? 'AUDIO: MUTED' : 'AUDIO: ONLINE';
+    }
+  }
+
+  setSettingsUI({ volume, snowMode, shakeEnabled }) {
+    const pct = Math.round(volume * 100);
+    this.volumeSlider.value = String(pct);
+    this.volumeVal.textContent = `${pct}%`;
+    const snowLabel = snowMode === 'high' ? 'High' : snowMode === 'low' ? 'Low' : 'Off';
+    this.btnSnow.textContent = snowLabel;
+    this.btnShake.textContent = shakeEnabled ? 'On' : 'Off';
   }
 
   showScreen(state, data = {}) {
-    this.screenStart.classList.add('hidden');
-    this.screenPause.classList.add('hidden');
-    this.screenComplete.classList.add('hidden');
-    this.screenEnd.classList.add('hidden');
+    Object.values(this.screens).forEach((el) => this._setPanelVisible(el, false));
+    this.activeMenuSubscreen = null;
 
-    const playingOrPaused = state !== 'start';
+    const playingOrPaused = state !== 'start' && state !== 'story';
     this.hud.classList.toggle('hidden', !playingOrPaused);
     this.updateTouchVisibility(state === 'playing');
 
     if (state === 'start') {
-      this.screenStart.classList.remove('hidden');
+      this._setPanelVisible(this.screens.start, true);
+    } else if (state === 'story') {
+      this._setPanelVisible(this.screens.story, true);
     } else if (state === 'paused') {
       this.pauseSectorName.textContent = data.sectorName || '';
-      this.screenPause.classList.remove('hidden');
+      this._setPanelVisible(this.screens.paused, true);
     } else if (state === 'levelComplete') {
       this.completeTitle.textContent = data.sectorName || 'Sector Complete';
       this.completeCores.textContent = `${data.cores} / ${data.totalCores}`;
       this.completeTime.textContent = `${data.time.toFixed(1)}s`;
       this.completeWind.textContent = `${data.peakWind.toFixed(1)} m/s`;
-      this.screenComplete.classList.remove('hidden');
+      this._setPanelVisible(this.screens.levelComplete, true);
     } else if (state === 'victory' || state === 'gameOver') {
       const won = state === 'victory';
       this.endBadge.textContent = won ? 'CALIBRATION COMPLETE' : 'SIGNAL LOST';
@@ -125,7 +842,7 @@ export class UIManager {
         : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
       this.endSectors.textContent = `${data.sectorsCleared} / ${data.totalSectors}`;
       this.endCores.textContent = String(data.totalCoresCollected);
-      this.screenEnd.classList.remove('hidden');
+      this._setPanelVisible(this.screens.end, true);
     }
   }
 

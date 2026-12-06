@@ -516,3 +516,524 @@ export class BeaconGoal {
     ctx.restore();
   }
 }
+
+/**
+ * Animated futuristic cryogenic laboratory scene for the game intro & menu backdrop.
+ */
+export class CryoLabBackdrop {
+  constructor(width = 960, height = 540) {
+    this.width = width;
+    this.height = height;
+    this.time = 0;
+
+    this.bubbles = Array.from({ length: 24 }, (_, i) => ({
+      side: i % 2 === 0 ? 'left' : 'right',
+      rx: Math.random(),
+      ry: Math.random(),
+      r: 1.5 + Math.random() * 3,
+      speed: 0.14 + Math.random() * 0.22,
+    }));
+
+    this.mistPuffs = Array.from({ length: 18 }, () => ({
+      x: 110 + Math.random() * 740,
+      y: 92 + Math.random() * 380,
+      vx: -10 + Math.random() * 20,
+      vy: 10 + Math.random() * 18,
+      r: 12 + Math.random() * 24,
+      alpha: Math.random(),
+    }));
+  }
+
+  update(dt) {
+    this.time += dt;
+
+    for (const b of this.bubbles) {
+      b.ry -= b.speed * dt;
+      if (b.ry < 0) {
+        b.ry = 1;
+        b.rx = Math.random();
+      }
+    }
+
+    for (const m of this.mistPuffs) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.alpha -= 0.18 * dt;
+      if (m.alpha <= 0 || m.y > this.height - 40) {
+        m.x = Math.random() < 0.5 ? 150 + Math.random() * 140 : 660 + Math.random() * 160;
+        m.y = 85 + Math.random() * 35;
+        m.alpha = 0.28 + Math.random() * 0.25;
+      }
+    }
+  }
+
+  draw(ctx) {
+    const w = this.width;
+    const h = this.height;
+    const pulse = 0.65 + 0.35 * Math.sin(this.time * 2.1);
+
+    // Deep cryogenic vault gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#020913');
+    bg.addColorStop(0.55, '#07182b');
+    bg.addColorStop(1, '#0b2238');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle background panel grid
+    this._drawLabArchitecture(ctx, w, h, pulse);
+
+    // Rotating turbine fans behind cryo-grates
+    this._drawTurbine(ctx, 215, 250, 74, this.time * 1.45);
+    this._drawTurbine(ctx, 745, 250, 74, -this.time * 1.65);
+
+    // Interlocking rotating cryo-gears
+    this._drawGear(ctx, 845, 145, 34, 10, this.time * 0.9, '#1e3a5f', '#38bdf8');
+    this._drawGear(ctx, 888, 195, 24, 8, -this.time * 1.125 + 0.2, '#162d49', '#5eead4');
+    this._drawGear(ctx, 112, 165, 28, 9, -this.time * 0.85, '#162d49', '#38bdf8');
+
+    // Glowing blue cryo-containment tubes
+    this._drawCryoTube(ctx, 48, 175, 52, 265, 'left', pulse);
+    this._drawCryoTube(ctx, w - 100, 175, 52, 265, 'right', pulse);
+
+    // Overhead & side frozen pipes with frost & icicles
+    this._drawFrozenPipes(ctx, w, h);
+
+    // Overhead calibration anemometer rig
+    this._drawLabAnemometerRig(ctx, w * 0.5, 86, pulse);
+
+    // Volumetric glowing blue light cones
+    this._drawLightCone(ctx, 215, 32, 150, h - 58, 0.11 * pulse);
+    this._drawLightCone(ctx, w * 0.5, 32, 230, h - 58, 0.14 * pulse);
+    this._drawLightCone(ctx, 745, 32, 150, h - 58, 0.11 * pulse);
+
+    // Drifting cold cryo-vapor mist
+    for (const m of this.mistPuffs) {
+      const grad = ctx.createRadialGradient(m.x, m.y, 2, m.x, m.y, m.r);
+      grad.addColorStop(0, `rgba(186, 230, 253, ${Math.max(0, m.alpha * 0.35)})`);
+      grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _drawLabArchitecture(ctx, w, h, pulse) {
+    ctx.save();
+
+    // Wall structural ribs
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 120; x < w; x += 120) {
+      ctx.beginPath();
+      ctx.moveTo(x, 48);
+      ctx.lineTo(x, h - 68);
+      ctx.stroke();
+    }
+
+    // Back holographic telemetry frame
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+    ctx.fillStyle = 'rgba(8, 25, 45, 0.55)';
+    ctx.fillRect(320, 145, 320, 165);
+    ctx.strokeRect(320, 145, 320, 165);
+
+    // Animated sine waveform on lab console display
+    ctx.strokeStyle = `rgba(94, 234, 212, ${0.38 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const px = 335 + (i / 64) * 290;
+      const py = 225 + Math.sin(i * 0.25 - this.time * 4) * 18 * Math.sin(i * 0.08 + this.time);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Lab floor & perspective glow grid
+    const floorY = h - 68;
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
+    floorGrad.addColorStop(0, '#0c233a');
+    floorGrad.addColorStop(1, '#040c17');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, floorY, w, 68);
+
+    ctx.strokeStyle = `rgba(56, 189, 248, ${0.35 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(w, floorY);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.lineWidth = 1;
+    for (let i = -6; i <= 6; i++) {
+      const topX = w * 0.5 + i * 75;
+      const botX = w * 0.5 + i * 145;
+      ctx.beginPath();
+      ctx.moveTo(topX, floorY);
+      ctx.lineTo(botX, h);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawTurbine(ctx, cx, cy, radius, angle) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Recessed housing
+    ctx.fillStyle = '#040e1a';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner glow
+    const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, radius);
+    glow.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+    glow.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spinning blades
+    ctx.save();
+    ctx.rotate(angle);
+    const bladeCount = 6;
+    for (let i = 0; i < bladeCount; i++) {
+      ctx.rotate((Math.PI * 2) / bladeCount);
+      ctx.fillStyle = '#1d4066';
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(8, -5);
+      ctx.quadraticCurveTo(radius * 0.65, -18, radius - 6, -4);
+      ctx.lineTo(radius - 10, 8);
+      ctx.quadraticCurveTo(radius * 0.55, 6, 8, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Protective ring & hub
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f2942';
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawGear(ctx, cx, cy, radius, teeth, angle, fill, stroke) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const step = (Math.PI * 2) / (teeth * 2);
+    for (let i = 0; i < teeth * 2; i++) {
+      const r = i % 2 === 0 ? radius : radius - 6;
+      const a = i * step;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#07182b';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawCryoTube(ctx, x, y, w, h, side, pulse) {
+    ctx.save();
+
+    // Glowing liquid cryo interior
+    const tubeGrad = ctx.createLinearGradient(x, y, x + w, y);
+    tubeGrad.addColorStop(0, 'rgba(14, 165, 233, 0.16)');
+    tubeGrad.addColorStop(0.5, `rgba(94, 234, 212, ${0.32 * pulse})`);
+    tubeGrad.addColorStop(1, 'rgba(14, 165, 233, 0.16)');
+    ctx.fillStyle = tubeGrad;
+    ctx.fillRect(x, y, w, h);
+
+    // Rising bubbles
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+    for (const b of this.bubbles) {
+      if (b.side !== side) continue;
+      const bx = x + 8 + b.rx * (w - 16);
+      const by = y + 12 + b.ry * (h - 24);
+      ctx.beginPath();
+      ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Glass rim & metallic caps
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(x - 5, y - 12, w + 10, 14);
+    ctx.fillRect(x - 5, y + h - 2, w + 10, 16);
+    ctx.strokeRect(x - 5, y - 12, w + 10, 14);
+    ctx.strokeRect(x - 5, y + h - 2, w + 10, 16);
+
+    // Status LED dot
+    ctx.fillStyle = pulse > 0.7 ? '#5eead4' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.5, y - 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawFrozenPipes(ctx, w, h) {
+    ctx.save();
+
+    // Main overhead cryo pipe
+    const pipeGrad = ctx.createLinearGradient(0, 44, 0, 68);
+    pipeGrad.addColorStop(0, '#93c5fd');
+    pipeGrad.addColorStop(0.35, '#1e3a5f');
+    pipeGrad.addColorStop(1, '#091728');
+    ctx.fillStyle = pipeGrad;
+    ctx.fillRect(0, 44, w, 24);
+
+    // Frost crust on top of pipe
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+    ctx.fillRect(0, 42, w, 5);
+
+    // Hanging icicles along overhead pipe
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
+    for (let ix = 38; ix < w; ix += 64) {
+      const len = 10 + ((ix * 13) % 16);
+      ctx.beginPath();
+      ctx.moveTo(ix, 68);
+      ctx.lineTo(ix + 5, 68 + len);
+      ctx.lineTo(ix + 10, 68);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Vertical cryo conduits connecting to containment tubes
+    ctx.fillStyle = '#163150';
+    ctx.fillRect(66, 68, 16, 98);
+    ctx.fillRect(w - 82, 68, 16, 98);
+
+    // Pipe collars & glowing cryo pressure gauges
+    for (const cx of [180, 360, 600, 780]) {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(cx - 5, 40, 10, 32);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx - 5, 40, 10, 32);
+    }
+
+    // Two analog pressure gauges on vertical pipes
+    this._drawGauge(ctx, 74, 120, 14, Math.sin(this.time * 1.8) * 0.6);
+    this._drawGauge(ctx, w - 74, 120, 14, Math.cos(this.time * 1.5) * 0.6);
+
+    ctx.restore();
+  }
+
+  _drawGauge(ctx, cx, cy, r, needleAngle) {
+    ctx.save();
+    ctx.fillStyle = '#08182a';
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(needleAngle - Math.PI * 0.5) * (r - 4), cy + Math.sin(needleAngle - Math.PI * 0.5) * (r - 4));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawLabAnemometerRig(ctx, cx, cy, pulse) {
+    ctx.save();
+
+    // Overhead mounting strut
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(cx - 10, 68, 20, 22);
+
+    // Glowing calibration halo
+    ctx.strokeStyle = `rgba(94, 234, 212, ${0.28 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 16, 62, 16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotating 3-cup anemometer arms
+    for (let i = 0; i < 3; i++) {
+      const a = this.time * 2.8 + (i * Math.PI * 2) / 3;
+      const rx = cx + Math.cos(a) * 48;
+      const ry = cy + 16 + Math.sin(a) * 12;
+
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 16);
+      ctx.lineTo(rx, ry);
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.fillStyle = '#07182b';
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 16, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawLightCone(ctx, x, topY, halfWidth, height, alpha) {
+    ctx.save();
+    const grad = ctx.createLinearGradient(x, topY, x, topY + height);
+    grad.addColorStop(0, `rgba(56, 189, 248, ${alpha * 1.4})`);
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.moveTo(x - 16, topY);
+    ctx.lineTo(x + 16, topY);
+    ctx.lineTo(x + halfWidth, topY + height);
+    ctx.lineTo(x - halfWidth, topY + height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lamp fixture glow bar
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(x - 18, topY - 4, 36, 5);
+    ctx.restore();
+  }
+}
+
+/**
+ * Periodic electromagnetic pulse emitter that charges and discharges a shockwave ring.
+ * Players can avoid it by staying outside maxRadius or Cryo-Dashing through the wave.
+ */
+export class EMPPulse {
+  constructor({ x, y, maxRadius = 88, period = 3.2, phase = 0 }) {
+    this.x = x;
+    this.y = y;
+    this.maxRadius = maxRadius;
+    this.period = period;
+    this.timer = phase;
+    this.pulseDuration = 0.55;
+    this.active = false;
+    this.currentRadius = 0;
+  }
+
+  update(dt) {
+    this.timer = (this.timer + dt) % this.period;
+    const chargeTime = this.period - this.pulseDuration;
+    if (this.timer >= chargeTime) {
+      this.active = true;
+      const t = (this.timer - chargeTime) / this.pulseDuration;
+      this.currentRadius = t * this.maxRadius;
+    } else {
+      this.active = false;
+      this.currentRadius = 0;
+    }
+  }
+
+  hitsBody(body) {
+    if (!this.active || body.isDashing) return false;
+    const cx = body.x + body.w * 0.5;
+    const cy = body.y + body.h * 0.5;
+    const dist = Math.hypot(cx - this.x, cy - this.y);
+    return Math.abs(dist - this.currentRadius) < 20;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    const chargeTime = this.period - this.pulseDuration;
+    const chargeRatio = Math.min(1, this.timer / chargeTime);
+
+    // Outer warning boundary
+    ctx.strokeStyle = this.active
+      ? 'rgba(244, 114, 182, 0.35)'
+      : `rgba(56, 189, 248, ${0.15 + 0.25 * chargeRatio})`;
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.maxRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Active EMP shockwave ring
+    if (this.active) {
+      const alpha = Math.max(0.15, 1 - this.currentRadius / this.maxRadius);
+      ctx.strokeStyle = `rgba(244, 114, 182, ${alpha})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.currentRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(125, 211, 252, ${alpha * 0.9})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, Math.max(2, this.currentRadius - 6), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Emitter coil core
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = this.active ? '#f472b6' : '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = this.active
+      ? '#f472b6'
+      : `rgba(94, 234, 212, ${0.35 + 0.65 * chargeRatio})`;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 5 + chargeRatio * 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}

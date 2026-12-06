@@ -4,6 +4,7 @@
  */
 
 const STORAGE_KEY = 'cryo_anemometer_muted';
+const VOLUME_KEY = 'cryo_anemometer_volume';
 
 export class AudioManager {
   constructor() {
@@ -13,7 +14,25 @@ export class AudioManager {
     this.windFilter = null;
     this.windSource = null;
     this.muted = this._loadMutedState();
+    this.volume = this._loadVolume();
     this._initialized = false;
+  }
+
+  _loadVolume() {
+    try {
+      const raw = parseFloat(localStorage.getItem(VOLUME_KEY));
+      return Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0.65;
+    } catch {
+      return 0.65;
+    }
+  }
+
+  _saveVolume() {
+    try {
+      localStorage.setItem(VOLUME_KEY, String(this.volume));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   _loadMutedState() {
@@ -42,7 +61,7 @@ export class AudioManager {
 
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.45;
+      this.masterGain.gain.value = this.muted ? 0 : this.volume * 0.7;
       this.masterGain.connect(this.ctx.destination);
 
       this._setupAmbientWind();
@@ -100,13 +119,34 @@ export class AudioManager {
     this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.12);
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
+  setVolume(val) {
+    this.volume = Math.max(0, Math.min(1, val));
+    this._saveVolume();
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume * 0.7,
+        this.ctx.currentTime,
+        0.03
+      );
+    }
+    return this.volume;
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
     this._saveMutedState();
     if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.45, this.ctx.currentTime, 0.03);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume * 0.7,
+        this.ctx.currentTime,
+        0.03
+      );
     }
     return this.muted;
+  }
+
+  toggleMute() {
+    return this.setMuted(!this.muted);
   }
 
   _playTone({ type = 'sine', startFreq, endFreq, duration = 0.15, gain = 0.25, delay = 0 }) {

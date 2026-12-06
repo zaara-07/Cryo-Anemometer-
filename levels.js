@@ -2,6 +2,7 @@ import {
   BeaconGoal,
   CryoCore,
   CryoSpike,
+  EMPPulse,
   Platform,
   RotatingAnemometer,
   WindZone,
@@ -30,6 +31,7 @@ export const LEVEL_DEFINITIONS = [
       { x: 520, y: 410, w: 42, h: 20, orientation: 'up' },
     ],
     anemometers: [],
+    emps: [],
     cores: [
       { x: 525, y: 365 },
       { x: 705, y: 230 },
@@ -65,6 +67,7 @@ export const LEVEL_DEFINITIONS = [
     anemometers: [
       { x: 1100, y: 220, radius: 52, armCount: 3, angularSpeed: 1.9 },
     ],
+    emps: [],
     cores: [
       { x: 450, y: 355 },
       { x: 700, y: 305 },
@@ -102,6 +105,9 @@ export const LEVEL_DEFINITIONS = [
       { x: 720, y: 185, radius: 54, armCount: 3, angularSpeed: 2.2 },
       { x: 1265, y: 190, radius: 56, armCount: 4, angularSpeed: -2.0 },
       { x: 1745, y: 255, radius: 50, armCount: 3, angularSpeed: 2.5 },
+    ],
+    emps: [
+      { x: 1145, y: 290, maxRadius: 82, period: 3.4, phase: 0.4 },
     ],
     cores: [
       { x: 410, y: 360 },
@@ -143,6 +149,10 @@ export const LEVEL_DEFINITIONS = [
       { x: 740, y: 270, radius: 55, armCount: 4, angularSpeed: 2.3 },
       { x: 1210, y: 165, radius: 52, armCount: 3, angularSpeed: -2.6 },
       { x: 1680, y: 245, radius: 55, armCount: 4, angularSpeed: 2.2 },
+    ],
+    emps: [
+      { x: 875, y: 390, maxRadius: 84, period: 3.1, phase: 1.1 },
+      { x: 1620, y: 295, maxRadius: 86, period: 3.3, phase: 0.2 },
     ],
     cores: [
       { x: 390, y: 395 },
@@ -189,6 +199,10 @@ export const LEVEL_DEFINITIONS = [
       { x: 1645, y: 240, radius: 56, armCount: 4, angularSpeed: 2.8 },
       { x: 2110, y: 260, radius: 50, armCount: 3, angularSpeed: -2.9 },
     ],
+    emps: [
+      { x: 1305, y: 220, maxRadius: 88, period: 3.0, phase: 0.7 },
+      { x: 1795, y: 265, maxRadius: 88, period: 2.9, phase: 1.5 },
+    ],
     cores: [
       { x: 380, y: 380 },
       { x: 595, y: 325 },
@@ -214,6 +228,7 @@ export class Level {
     this.windZones = def.windZones.map((w) => new WindZone(w));
     this.spikes = def.spikes.map((s) => new CryoSpike(s));
     this.anemometers = def.anemometers.map((a) => new RotatingAnemometer(a));
+    this.emps = (def.emps || []).map((e) => new EMPPulse(e));
     this.cores = def.cores.map((c) => new CryoCore(c));
     this.goal = new BeaconGoal(def.goal);
   }
@@ -234,6 +249,7 @@ export class Level {
     for (const plat of this.platforms) plat.update(dt);
     for (const wz of this.windZones) wz.update(dt);
     for (const anem of this.anemometers) anem.update(dt);
+    for (const emp of this.emps) emp.update(dt);
     for (const core of this.cores) core.update(dt);
     this.goal.update(dt, this.isBeaconUnlocked);
   }
@@ -243,6 +259,7 @@ export class Level {
     for (const plat of this.platforms) plat.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);
     for (const anem of this.anemometers) anem.draw(ctx);
+    for (const emp of this.emps) emp.draw(ctx);
     for (const core of this.cores) core.draw(ctx);
     this.goal.draw(ctx, this.isBeaconUnlocked, this.collectedCores, this.totalCores);
   }
