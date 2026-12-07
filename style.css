@@ -738,6 +738,36 @@ kbd {
   color: var(--teal);
 }
 
+.score-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.score-breakdown.hidden {
+  display: none;
+}
+
+.breakdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(10, 26, 44, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.breakdown-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: #4ade80;
+}
+
 .actions {
   display: flex;
   align-items: center;

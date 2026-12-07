@@ -740,17 +740,24 @@ export class UIManager {
     this.levelGrid = document.getElementById('level-grid');
     this.pauseSectorName = document.getElementById('pause-sector-name');
     this.completeTitle = document.getElementById('complete-title');
+    this.completeStarReason = document.getElementById('complete-star-reason');
     this.completeScore = document.getElementById('complete-score');
     this.completeStars = document.getElementById('complete-stars');
     this.completeCores = document.getElementById('complete-cores');
     this.completeTime = document.getElementById('complete-time');
     this.completeWind = document.getElementById('complete-wind');
+    this.completeBreakdown = document.getElementById('complete-breakdown');
 
     this.endBadge = document.getElementById('end-badge');
     this.endTitle = document.getElementById('end-title');
     this.endMessage = document.getElementById('end-message');
+    this.endScoreBox = document.getElementById('end-score-box');
+    this.endStarsBox = document.getElementById('end-stars-box');
+    this.endScore = document.getElementById('end-score');
+    this.endStars = document.getElementById('end-stars');
     this.endSectors = document.getElementById('end-sectors');
     this.endCores = document.getElementById('end-cores');
+    this.endBreakdown = document.getElementById('end-breakdown');
     this.btnRetryGame = document.getElementById('btn-retry-game');
     this.btnEndRestartLevel = document.getElementById('btn-end-restart-level');
 
@@ -990,11 +997,15 @@ export class UIManager {
       this._setPanelVisible(this.screens.paused, true);
     } else if (state === 'levelComplete') {
       this.completeTitle.textContent = data.sectorName || 'Level Complete';
+      if (this.completeStarReason) {
+        this.completeStarReason.textContent = data.starReason || '';
+      }
       if (this.completeScore) this.completeScore.textContent = String(data.score ?? 0);
       if (this.completeStars) this.completeStars.textContent = formatStars(data.stars ?? 1);
       this.completeCores.textContent = `${data.cores} / ${data.totalCores}`;
       this.completeTime.textContent = data.unlimitedTime ? 'Unlimited' : `${data.time.toFixed(1)}s`;
       this.completeWind.textContent = `${Math.round(data.peakWind)}%`;
+      this._renderBreakdown(this.completeBreakdown, data.breakdown);
       this._setPanelVisible(this.screens.levelComplete, true);
     } else if (state === 'victory' || state === 'gameOver') {
       const won = state === 'victory';
@@ -1006,10 +1017,22 @@ export class UIManager {
           ? 'Tunnel Core Powered Down'
           : 'Probe Integrity Failed';
       this.endMessage.textContent = won
-        ? 'All six wind towers and the central cryogenic power core are stabilized. Facility power and lighting restored.'
+        ? (data.starReason
+            ? `${data.starReason} All six wind towers and the central cryogenic power core are stabilized.`
+            : 'All six wind towers and the central cryogenic power core are stabilized. Facility power and lighting restored.')
         : energyEmpty
           ? 'The energy meter reached zero before all wind towers stabilized.'
           : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
+      if (this.endScoreBox) this.endScoreBox.classList.toggle('hidden', !won);
+      if (this.endStarsBox) this.endStarsBox.classList.toggle('hidden', !won);
+      if (won) {
+        if (this.endScore) this.endScore.textContent = String(data.score ?? 0);
+        if (this.endStars) this.endStars.textContent = formatStars(data.stars ?? 1);
+        this._renderBreakdown(this.endBreakdown, data.breakdown);
+      } else if (this.endBreakdown) {
+        this.endBreakdown.innerHTML = '';
+        this.endBreakdown.classList.add('hidden');
+      }
       this.endSectors.textContent = `${data.sectorsCleared} / ${data.totalSectors}`;
       this.endCores.textContent = String(data.totalCoresCollected);
       if (this.btnEndRestartLevel) {
@@ -1020,6 +1043,30 @@ export class UIManager {
       }
       this._setPanelVisible(this.screens.end, true);
     }
+  }
+
+  _renderBreakdown(container, breakdown) {
+    if (!container) return;
+    if (!breakdown) {
+      container.innerHTML = '';
+      container.classList.add('hidden');
+      return;
+    }
+    container.classList.remove('hidden');
+    const entries = [
+      ['Rotor Align', breakdown.rotorScore],
+      ['Valve Eff', breakdown.valveScore],
+      ['Speed', breakdown.speedScore],
+      ['Obstacle Avoid', breakdown.obstacleScore],
+      ['Wind Stability', breakdown.stabilityScore],
+      ['Energy Bonus', breakdown.energyBonus],
+    ];
+    container.innerHTML = entries
+      .map(
+        ([label, pts]) =>
+          `<div class="breakdown-item"><span>${label}</span><span class="breakdown-val">+${Math.round(pts || 0)}</span></div>`
+      )
+      .join('');
   }
 
   updateEquipmentTarget(text, isEngaged = false) {

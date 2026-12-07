@@ -245,9 +245,10 @@
         <section id="screen-level-complete" class="overlay-card overlay-panel is-hidden">
           <div class="badge">BEACON CALIBRATED</div>
           <h2 id="complete-title">Sector Complete</h2>
+          <p id="complete-star-reason" class="subtitle"></p>
           <div class="stats-row">
             <div class="stat-box">
-              <span class="stat-label">SCORE</span>
+              <span class="stat-label">FINAL SCORE</span>
               <span id="complete-score" class="stat-value">0</span>
             </div>
             <div class="stat-box">
@@ -255,7 +256,7 @@
               <span id="complete-stars" class="stat-value stars-value">☆☆☆</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">CORES</span>
+              <span class="stat-label">TOWERS</span>
               <span id="complete-cores" class="stat-value">0 / 0</span>
             </div>
             <div class="stat-box">
@@ -263,10 +264,11 @@
               <span id="complete-time" class="stat-value">0.0s</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">PEAK WIND</span>
-              <span id="complete-wind" class="stat-value">0.0 m/s</span>
+              <span class="stat-label">AVG WIND</span>
+              <span id="complete-wind" class="stat-value">0%</span>
             </div>
           </div>
+          <div id="complete-breakdown" class="score-breakdown"></div>
           <div class="actions">
             <button id="btn-next-level" class="btn btn-primary" type="button">Next Sector</button>
             <button id="btn-replay-level" class="btn btn-secondary" type="button">Replay</button>
@@ -279,6 +281,14 @@
           <h2 id="end-title">Probe Lost</h2>
           <p id="end-message" class="subtitle"></p>
           <div class="stats-row">
+            <div id="end-score-box" class="stat-box">
+              <span class="stat-label">FINAL SCORE</span>
+              <span id="end-score" class="stat-value">0</span>
+            </div>
+            <div id="end-stars-box" class="stat-box">
+              <span class="stat-label">RATING</span>
+              <span id="end-stars" class="stat-value stars-value">☆☆☆</span>
+            </div>
             <div class="stat-box">
               <span class="stat-label">SECTORS</span>
               <span id="end-sectors" class="stat-value">0 / 5</span>
@@ -288,6 +298,7 @@
               <span id="end-cores" class="stat-value">0</span>
             </div>
           </div>
+          <div id="end-breakdown" class="score-breakdown"></div>
           <div class="actions">
             <button id="btn-end-restart-level" class="btn btn-primary" type="button">Restart Level</button>
             <button id="btn-retry-game" class="btn btn-primary" type="button">Try Again</button>

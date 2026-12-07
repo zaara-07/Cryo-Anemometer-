@@ -66,7 +66,7 @@ export function getArithmeticRule(ruleId) {
 }
 
 /**
- * Deterministic level score and 1-3 star rating calculation.
+ * Deterministic level score, factor breakdown, and 1-3 star rating calculation.
  */
 export function calculateLevelScore({
   isTrainingRoom = false,
@@ -74,6 +74,12 @@ export function calculateLevelScore({
   requiresCoreActivation = false,
   hasEnergyLimit = false,
   energyPercent = 100,
+  rotorAlignmentAvg = 1,
+  valveEfficiencyAvg = 1,
+  windStabilityRatio = 1,
+  obstacleHits = 0,
+  incorrectAdjustments = 0,
+  parTimeSeconds = 90,
   moves = 0,
   wrongMoves = 0,
   collectedCores = 0,
@@ -81,41 +87,92 @@ export function calculateLevelScore({
   lives = 3,
   timeSeconds = 0,
 }) {
-  if (isTrainingRoom) {
-    const score = Math.max(400, Math.round(1200 - Math.floor(timeSeconds * 4)));
-    const stars = timeSeconds <= 45 ? 3 : timeSeconds <= 85 ? 2 : 1;
-    return { score, stars };
-  }
-
-  if (requiresCoreActivation) {
-    const score = Math.max(
-      700,
-      Math.round(900 + balancedTowers * 180 + lives * 140 - Math.floor(timeSeconds * 3))
-    );
-    const stars = lives >= 2 && timeSeconds <= 150 ? 3 : lives >= 2 || timeSeconds <= 210 ? 2 : 1;
-    return { score, stars };
-  }
-
-  if (hasEnergyLimit) {
-    const score = Math.max(
-      450,
-      Math.round(750 + balancedTowers * 160 + energyPercent * 5 + lives * 90)
-    );
-    const stars = energyPercent >= 45 && lives >= 2 ? 3 : energyPercent >= 20 ? 2 : 1;
-    return { score, stars };
-  }
-
   if (isTutorialGrid) {
     const extraMoves = Math.max(0, moves - 8);
-    const score = Math.max(200, Math.round(1000 - extraMoves * 45 - wrongMoves * 80));
+    const speedScore = Math.max(0, 300 - extraMoves * 35);
+    const obstacleScore = Math.max(0, 300 - wrongMoves * 80);
+    const score = Math.max(250, Math.round(400 + speedScore + obstacleScore));
     const stars = wrongMoves === 0 && moves <= 10 ? 3 : wrongMoves <= 2 && moves <= 15 ? 2 : 1;
-    return { score, stars };
+    const starReason =
+      stars === 3
+        ? 'High Efficiency & Minimal Mistakes!'
+        : stars === 2
+          ? 'Good Precision'
+          : 'Sector Completed';
+    return {
+      score,
+      stars,
+      starReason,
+      breakdown: {
+        rotorScore: 200,
+        valveScore: 200,
+        speedScore,
+        obstacleScore,
+        stabilityScore: 0,
+        energyBonus: 0,
+      },
+    };
   }
 
-  const raw = 800 + collectedCores * 120 + balancedTowers * 150 + lives * 100 - Math.floor(timeSeconds * 4);
-  const score = Math.max(300, Math.round(raw));
-  const stars = lives >= 3 && timeSeconds <= 85 ? 3 : lives >= 2 ? 2 : 1;
-  return { score, stars };
+  const rotorScore = Math.round(clamp(rotorAlignmentAvg, 0, 1) * 350);
+  const valveScore = Math.round(clamp(valveEfficiencyAvg, 0, 1) * 300);
+  const speedRatio = clamp(
+    1 - Math.max(0, timeSeconds - parTimeSeconds * 0.45) / Math.max(15, parTimeSeconds * 1.15),
+    0,
+    1
+  );
+  const speedScore = Math.round(speedRatio * 350);
+  const obstacleScore = Math.max(0, 300 - obstacleHits * 80 - incorrectAdjustments * 35);
+  const stabilityScore = Math.round(clamp(windStabilityRatio, 0, 1) * 300);
+  const energyBonus = Math.round(clamp(energyPercent, 0, 100) * 2.5);
+  const coreBonus = collectedCores * 40 + balancedTowers * 35 + (requiresCoreActivation ? 150 : 0);
+
+  const score = Math.max(
+    350,
+    Math.round(250 + rotorScore + valveScore + speedScore + obstacleScore + stabilityScore + energyBonus + coreBonus)
+  );
+
+  const overallEfficiency =
+    (clamp(rotorAlignmentAvg, 0, 1) + clamp(valveEfficiencyAvg, 0, 1) + clamp(windStabilityRatio, 0, 1)) / 3;
+
+  let stars = 1;
+  let starReason = 'Sector Completed';
+
+  if (isTrainingRoom) {
+    if (timeSeconds <= 50 && incorrectAdjustments <= 1) {
+      stars = 3;
+      starReason = 'High Efficiency & Minimal Mistakes!';
+    } else if (timeSeconds <= 90) {
+      stars = 2;
+      starReason = 'Good Energy Management';
+    }
+  } else if (
+    overallEfficiency >= 0.76 &&
+    energyPercent >= 65 &&
+    obstacleHits === 0 &&
+    incorrectAdjustments <= 1 &&
+    timeSeconds <= parTimeSeconds * 1.35
+  ) {
+    stars = 3;
+    starReason = 'High Efficiency & Minimal Mistakes!';
+  } else if (energyPercent >= (hasEnergyLimit ? 40 : 48) && lives >= 2 && obstacleHits <= 2) {
+    stars = 2;
+    starReason = 'Good Energy Management';
+  }
+
+  return {
+    score,
+    stars,
+    starReason,
+    breakdown: {
+      rotorScore,
+      valveScore,
+      speedScore,
+      obstacleScore,
+      stabilityScore,
+      energyBonus,
+    },
+  };
 }
 
 /**

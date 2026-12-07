@@ -34,6 +34,10 @@ export class Game {
     this.ruleFeedbackText = '';
     this.levelTime = 0;
     this.peakWind = 0;
+    this.obstacleHits = 0;
+    this.incorrectAdjustments = 0;
+    this._stabilitySampleSum = 0;
+    this._stabilitySampleCount = 0;
     this._adjustWrongTimer = 0;
     this._adjustPenaltyCooldown = 0;
     this.totalCoresCollected = 0;
@@ -463,6 +467,10 @@ export class Game {
     this.ruleFeedbackText = '';
     this.levelTime = 0;
     this.peakWind = 0;
+    this.obstacleHits = 0;
+    this.incorrectAdjustments = 0;
+    this._stabilitySampleSum = 0;
+    this._stabilitySampleCount = 0;
     this.camera.x = 0;
     this.camera.y = 0;
     this.ui.hideRuleChangeBanner();
@@ -561,16 +569,66 @@ export class Game {
     }
   }
 
+  _computePerformanceMetrics() {
+    const towers = this.level.towers || [];
+    const parTimes = [55, 85, 115, 140, 170];
+    const parTimeSeconds = parTimes[this.levelIndex] || 100;
+
+    if (towers.length === 0) {
+      return {
+        rotorAlignmentAvg: 1,
+        valveEfficiencyAvg: 1,
+        windStabilityRatio: 1,
+        parTimeSeconds,
+      };
+    }
+
+    let alignSum = 0;
+    let valveEffSum = 0;
+    for (let i = 0; i < towers.length; i++) {
+      const t = towers[i];
+      alignSum += clamp(t.alignment || 0, 0, 1);
+
+      const valve = t.valveIndex !== null ? this.level.valves[t.valveIndex] : null;
+      const open = valve ? valve.openness : 1;
+      // Optimal feed openness around 0.65..0.90 without triggering over-pressure Red danger
+      const feedScore = t.isBalanced ? 1.0 : clamp(1 - Math.abs(open - 0.76) * 0.9, 0.2, 1);
+      valveEffSum += clamp((t.pathEfficiency ?? 1) * feedScore, 0, 1);
+    }
+
+    const rotorAlignmentAvg = clamp(alignSum / towers.length, 0, 1);
+    const valveEfficiencyAvg = clamp(valveEffSum / towers.length, 0, 1);
+    const sampledStability = this._stabilitySampleCount > 0
+      ? this._stabilitySampleSum / this._stabilitySampleCount
+      : 0;
+    const currentBalancedRatio = towers.length > 0 ? this.level.balancedTowers / towers.length : 1;
+    const windStabilityRatio = clamp(currentBalancedRatio * 0.6 + sampledStability * 0.4, 0, 1);
+
+    return {
+      rotorAlignmentAvg,
+      valveEfficiencyAvg,
+      windStabilityRatio,
+      parTimeSeconds,
+    };
+  }
+
   _completeCurrentLevel() {
     this.sectorsCleared = Math.max(this.sectorsCleared, this.levelIndex + 1);
     this.audio.updateWindIntensity(0, false);
 
-    const { score, stars } = calculateLevelScore({
+    const perf = this._computePerformanceMetrics();
+    const { score, stars, starReason, breakdown } = calculateLevelScore({
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       requiresCoreActivation: Boolean(this.level.requiresCoreActivation),
       hasEnergyLimit: Boolean(this.level.hasEnergyLimit),
       energyPercent: this.level.energyPercent,
+      rotorAlignmentAvg: perf.rotorAlignmentAvg,
+      valveEfficiencyAvg: perf.valveEfficiencyAvg,
+      windStabilityRatio: perf.windStabilityRatio,
+      obstacleHits: this.obstacleHits,
+      incorrectAdjustments: this.incorrectAdjustments,
+      parTimeSeconds: perf.parTimeSeconds,
       moves: this.level.moves || 0,
       wrongMoves: this.level.wrongMoves || 0,
       collectedCores: this.level.collectedCores,
@@ -585,6 +643,10 @@ export class Game {
     if (this.levelIndex + 1 >= LEVEL_DEFINITIONS.length) {
       this.state = 'victory';
       this.ui.showScreen('victory', {
+        score,
+        stars,
+        starReason,
+        breakdown,
         sectorsCleared: this.sectorsCleared,
         totalSectors: LEVEL_DEFINITIONS.length,
         totalCoresCollected: this.totalCoresCollected,
@@ -595,6 +657,8 @@ export class Game {
         sectorName: this.level.name,
         score,
         stars,
+        starReason,
+        breakdown,
         cores: this.level.isTowerOnlyLevel ? this.level.balancedTowers : this.level.collectedCores,
         totalCores: this.level.isTowerOnlyLevel ? this.level.totalTowers : this.level.totalCores,
         time: this.levelTime,
@@ -764,6 +828,7 @@ export class Game {
     this.audio.playLocked();
     if (this._adjustPenaltyCooldown <= 0) {
       this._adjustPenaltyCooldown = 1.6;
+      this.incorrectAdjustments += 1;
       this.level.consumeEnergy(1.5, 'SHUTDOWN CONTROL');
     }
     this.ruleFeedbackTimer = 1.6;
@@ -800,6 +865,7 @@ export class Game {
       if (this._adjustWrongTimer >= 0.55 && this._adjustPenaltyCooldown <= 0) {
         this._adjustWrongTimer = 0;
         this._adjustPenaltyCooldown = 1.8;
+        this.incorrectAdjustments += 1;
         this.level.consumeEnergy(2, 'INCORRECT ADJUSTMENT');
       }
     } else if (nextMetric > prevMetric) {
@@ -812,6 +878,7 @@ export class Game {
       this.audio.playLocked();
       if (this._adjustPenaltyCooldown <= 0) {
         this._adjustPenaltyCooldown = 1.6;
+        this.incorrectAdjustments += 1;
         this.level.consumeEnergy(1.5, 'LOCKED SWITCH');
       }
       this.ruleFeedbackTimer = 1.8;
@@ -1028,6 +1095,11 @@ export class Game {
     this._updateEquipmentInteraction(dt);
     this.level.update(dt);
 
+    if (this.level.towers.length > 0) {
+      this._stabilitySampleSum += this.level.balancedTowers / this.level.towers.length;
+      this._stabilitySampleCount += 1;
+    }
+
     // Handle EMP pre-pulse warnings, discharges, and temporary lockout of the most recently used switch
     for (const emp of this.level.emps) {
       if (emp.justWarned) {
@@ -1136,6 +1208,7 @@ export class Game {
       ? this.level.obstacleManager.checkHazardCollision(this.player)
       : null;
     if (hazardHit && this._handleDamage(false)) {
+      this.obstacleHits += 1;
       this.level.consumeEnergy(8, 'OBSTACLE IMPACT');
       if (hazardHit.knockback.vx !== null && hazardHit.knockback.vx !== undefined) {
         this.player.vx = hazardHit.knockback.vx;
@@ -1147,7 +1220,9 @@ export class Game {
 
     // Fall into abyss
     if (this.state === 'playing' && this.player.y > this.level.height + 55) {
-      this._handleDamage(true);
+      if (this._handleDamage(true)) {
+        this.obstacleHits += 1;
+      }
     }
 
     // Energy depletion level failure (all active non-training sectors)
