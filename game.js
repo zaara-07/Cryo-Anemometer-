@@ -237,17 +237,21 @@ export class Game {
       this.selectedEquipment = hit;
       if (hit.kind === 'switch') {
         this._toggleSwitch(hit);
-      } else if (hit.kind === 'rotor') {
-        const clickSide = world.x < hit.x ? -0.25 : 0.25;
-        hit.rotateBy(clickSide);
-        this.audio.playClick();
-        this.dragTarget = hit;
-        this.dragLastWorld = world;
-      } else if (hit.kind === 'valve') {
-        hit.toggle();
-        this.audio.playClick();
-        this.dragTarget = hit;
-        this.dragLastWorld = world;
+      } else if (hit.kind === 'rotor' || hit.kind === 'valve') {
+        if (hit.isShutdown()) {
+          this._notifyControlShutdown(hit);
+        } else if (hit.kind === 'rotor') {
+          const clickSide = world.x < hit.x ? -0.25 : 0.25;
+          hit.rotateBy(clickSide);
+          this.audio.playClick();
+          this.dragTarget = hit;
+          this.dragLastWorld = world;
+        } else {
+          hit.toggle();
+          this.audio.playClick();
+          this.dragTarget = hit;
+          this.dragLastWorld = world;
+        }
       }
     });
 
@@ -708,6 +712,17 @@ export class Game {
     }
   }
 
+  _notifyControlShutdown(ctrl) {
+    this.audio.playLocked();
+    this.ruleFeedbackTimer = 1.6;
+    this.ruleFeedbackText = `${ctrl.label} SYSTEM SHUTDOWN (${ctrl.shutdownTimer.toFixed(1)}s) — OTHER CONTROLS ONLINE`;
+    this.particles.emit(ctrl.x, ctrl.y, 8, {
+      color: '#fb7185',
+      speedMin: 40,
+      speedMax: 110,
+    });
+  }
+
   _toggleSwitch(sw) {
     if (!sw.toggle()) {
       this.audio.playLocked();
@@ -750,6 +765,10 @@ export class Game {
     }
 
     if (target.kind === 'rotor' || target.kind === 'valve') {
+      if (target.isShutdown()) {
+        this._notifyControlShutdown(target);
+        return false;
+      }
       this.engagedEquipment = target;
       this.audio.playClick();
       return true;
@@ -862,21 +881,49 @@ export class Game {
       }
       if (emp.justDischarged) {
         this.audio.playEmpDischarge();
-        this.particles.emit(emp.x, emp.y, 16, {
+        this.particles.emit(emp.x, emp.y, emp.shutdownDuration > 0 ? 24 : 16, {
           color: '#f472b6',
-          speedMin: 60,
-          speedMax: 180,
+          speedMin: 70,
+          speedMax: 210,
           gravity: 0,
         });
+
+        let feedbackParts = [];
         if (this.lastUsedSwitch) {
-          this.lastUsedSwitch.lockOut(4.0);
+          const lockDur = emp.shutdownDuration > 0 ? 4.5 : 4.0;
+          this.lastUsedSwitch.lockOut(lockDur);
           this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
             color: '#fb7185',
             speedMin: 50,
             speedMax: 150,
           });
-          this.ruleFeedbackTimer = 2.2;
-          this.ruleFeedbackText = `EMP SURGE: ${this.lastUsedSwitch.label} DISABLED FOR 4.0s!`;
+          feedbackParts.push(`${this.lastUsedSwitch.label} LOCKED ${lockDur.toFixed(1)}s`);
+        }
+
+        if (emp.shutdownDuration > 0) {
+          const shutdownLabels = [];
+          for (const ctrl of [...this.level.rotors, ...this.level.valves]) {
+            if (Math.hypot(ctrl.x - emp.x, ctrl.y - emp.y) <= emp.shutdownRadius) {
+              ctrl.triggerShutdown(emp.shutdownDuration);
+              if (this.engagedEquipment === ctrl) {
+                this.engagedEquipment = null;
+              }
+              shutdownLabels.push(ctrl.label);
+              this.particles.emit(ctrl.x, ctrl.y, 10, {
+                color: '#fb7185',
+                speedMin: 40,
+                speedMax: 130,
+              });
+            }
+          }
+          if (shutdownLabels.length > 0) {
+            feedbackParts.push(`SHUTDOWN: ${shutdownLabels.join(', ')}`);
+          }
+        }
+
+        if (feedbackParts.length > 0) {
+          this.ruleFeedbackTimer = 2.4;
+          this.ruleFeedbackText = `EMP SURGE — ${feedbackParts.join(' • ')}`;
         }
       }
     }
@@ -909,21 +956,49 @@ export class Game {
       }
       if (emp.justDischarged) {
         this.audio.playEmpDischarge();
-        this.particles.emit(emp.x, emp.y, 16, {
+        this.particles.emit(emp.x, emp.y, emp.shutdownDuration > 0 ? 24 : 16, {
           color: '#f472b6',
-          speedMin: 60,
-          speedMax: 180,
+          speedMin: 70,
+          speedMax: 210,
           gravity: 0,
         });
+
+        let feedbackParts = [];
         if (this.lastUsedSwitch) {
-          this.lastUsedSwitch.lockOut(4.0);
+          const lockDur = emp.shutdownDuration > 0 ? 4.5 : 4.0;
+          this.lastUsedSwitch.lockOut(lockDur);
           this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
             color: '#fb7185',
             speedMin: 50,
             speedMax: 150,
           });
-          this.ruleFeedbackTimer = 2.2;
-          this.ruleFeedbackText = `EMP SURGE: ${this.lastUsedSwitch.label} DISABLED FOR 4.0s!`;
+          feedbackParts.push(`${this.lastUsedSwitch.label} LOCKED ${lockDur.toFixed(1)}s`);
+        }
+
+        if (emp.shutdownDuration > 0) {
+          const shutdownLabels = [];
+          for (const ctrl of [...this.level.rotors, ...this.level.valves]) {
+            if (Math.hypot(ctrl.x - emp.x, ctrl.y - emp.y) <= emp.shutdownRadius) {
+              ctrl.triggerShutdown(emp.shutdownDuration);
+              if (this.engagedEquipment === ctrl) {
+                this.engagedEquipment = null;
+              }
+              shutdownLabels.push(ctrl.label);
+              this.particles.emit(ctrl.x, ctrl.y, 10, {
+                color: '#fb7185',
+                speedMin: 40,
+                speedMax: 130,
+              });
+            }
+          }
+          if (shutdownLabels.length > 0) {
+            feedbackParts.push(`SHUTDOWN: ${shutdownLabels.join(', ')}`);
+          }
+        }
+
+        if (feedbackParts.length > 0) {
+          this.ruleFeedbackTimer = 2.4;
+          this.ruleFeedbackText = `EMP SURGE — ${feedbackParts.join(' • ')}`;
         }
       }
     }
@@ -953,21 +1028,49 @@ export class Game {
       }
       if (emp.justDischarged) {
         this.audio.playEmpDischarge();
-        this.particles.emit(emp.x, emp.y, 16, {
+        this.particles.emit(emp.x, emp.y, emp.shutdownDuration > 0 ? 24 : 16, {
           color: '#f472b6',
-          speedMin: 60,
-          speedMax: 180,
+          speedMin: 70,
+          speedMax: 210,
           gravity: 0,
         });
+
+        let feedbackParts = [];
         if (this.lastUsedSwitch) {
-          this.lastUsedSwitch.lockOut(4.0);
+          const lockDur = emp.shutdownDuration > 0 ? 4.5 : 4.0;
+          this.lastUsedSwitch.lockOut(lockDur);
           this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
             color: '#fb7185',
             speedMin: 50,
             speedMax: 150,
           });
-          this.ruleFeedbackTimer = 2.2;
-          this.ruleFeedbackText = `EMP SURGE: ${this.lastUsedSwitch.label} DISABLED FOR 4.0s!`;
+          feedbackParts.push(`${this.lastUsedSwitch.label} LOCKED ${lockDur.toFixed(1)}s`);
+        }
+
+        if (emp.shutdownDuration > 0) {
+          const shutdownLabels = [];
+          for (const ctrl of [...this.level.rotors, ...this.level.valves]) {
+            if (Math.hypot(ctrl.x - emp.x, ctrl.y - emp.y) <= emp.shutdownRadius) {
+              ctrl.triggerShutdown(emp.shutdownDuration);
+              if (this.engagedEquipment === ctrl) {
+                this.engagedEquipment = null;
+              }
+              shutdownLabels.push(ctrl.label);
+              this.particles.emit(ctrl.x, ctrl.y, 10, {
+                color: '#fb7185',
+                speedMin: 40,
+                speedMax: 130,
+              });
+            }
+          }
+          if (shutdownLabels.length > 0) {
+            feedbackParts.push(`SHUTDOWN: ${shutdownLabels.join(', ')}`);
+          }
+        }
+
+        if (feedbackParts.length > 0) {
+          this.ruleFeedbackTimer = 2.4;
+          this.ruleFeedbackText = `EMP SURGE — ${feedbackParts.join(' • ')}`;
         }
       }
     }
@@ -1027,8 +1130,9 @@ export class Game {
         if (emp.hitsBody(this.player)) {
           this._handleDamage(false);
           const pushDir = this.player.x + this.player.w * 0.5 < emp.x ? -1 : 1;
-          this.player.vx = pushDir * 220;
-          this.player.vy = -220;
+          const force = emp.shutdownDuration > 0 ? 310 : 220;
+          this.player.vx = pushDir * force;
+          this.player.vy = -force;
           break;
         }
       }

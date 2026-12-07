@@ -844,10 +844,15 @@ export class CryoFacilityBackdrop {
     const h = this.height;
     const pulse = 0.68 + 0.32 * Math.sin(this.time * 2.0);
     const isUnderground = theme === 'underground_tunnel';
+    const isHighSecurity = theme === 'high_security';
 
-    // Deep cryogenic facility or dark underground tunnel gradient
+    // Deep cryogenic facility, underground tunnel, or high-security vault gradient
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    if (isUnderground) {
+    if (isHighSecurity) {
+      sky.addColorStop(0, '#090412');
+      sky.addColorStop(0.5, '#0c1328');
+      sky.addColorStop(1, '#121c38');
+    } else if (isUnderground) {
       sky.addColorStop(0, '#02060e');
       sky.addColorStop(0.45, '#071322');
       sky.addColorStop(1, '#091b2e');
@@ -858,6 +863,29 @@ export class CryoFacilityBackdrop {
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
+
+    if (isHighSecurity) {
+      // High-security armored security laser grid & containment warning strobes (0.2x parallax)
+      const secTile = 280;
+      const secShift = -(cameraX * 0.2) % secTile;
+      for (let x = secShift - secTile; x < w + secTile; x += secTile) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.05)';
+        ctx.fillRect(x + 28, 36, 18, h - 72);
+        ctx.strokeStyle = `rgba(244, 63, 94, ${0.14 * pulse})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 37, 36);
+        ctx.lineTo(x + 37, h - 36);
+        ctx.stroke();
+
+        ctx.fillStyle = pulse > 0.72 ? 'rgba(251, 113, 133, 0.55)' : 'rgba(56, 189, 248, 0.35)';
+        ctx.beginPath();
+        ctx.arc(x + 37, 46, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
 
     if (isUnderground) {
       // Subterranean bedrock ceiling & arched tunnel ribs (0.18x parallax)
@@ -1461,20 +1489,41 @@ export class CryoLabBackdrop {
  * Players can avoid it by staying outside maxRadius or Cryo-Dashing through the wave.
  */
 export class EMPPulse {
-  constructor({ x, y, maxRadius = 88, period = 3.2, phase = 0, warningDuration = 0.95 }) {
+  constructor({
+    x,
+    y,
+    maxRadius = 88,
+    period = 3.2,
+    minPeriod = null,
+    periodStep = 0,
+    phase = 0,
+    warningDuration = 0.95,
+    shutdownDuration = 0,
+    shutdownRadius = 210,
+  }) {
     this.x = x;
     this.y = y;
     this.maxRadius = maxRadius;
+    this.basePeriod = period;
     this.period = period;
+    this.minPeriod = minPeriod ?? period;
+    this.periodStep = periodStep;
     this.timer = phase % period;
     this.pulseDuration = 0.55;
     this.warningDuration = Math.min(warningDuration, Math.max(0.35, period - this.pulseDuration - 0.2));
+    this.shutdownDuration = shutdownDuration;
+    this.shutdownRadius = shutdownRadius;
     this.active = false;
     this.isWarning = false;
     this.justWarned = false;
     this.justDischarged = false;
     this.disabled = false;
     this.currentRadius = 0;
+  }
+
+  get secondsToNextPulse() {
+    const chargeTime = Math.max(0, this.period - this.pulseDuration);
+    return Math.max(0, chargeTime - this.timer);
   }
 
   update(dt) {
@@ -1493,18 +1542,28 @@ export class EMPPulse {
     const wasWarning = prevTimer >= warnStart && prevTimer < chargeTime;
     const wasActive = prevTimer >= chargeTime;
 
-    this.timer = (this.timer + dt) % this.period;
+    const nextTimer = this.timer + dt;
+    const wrapped = nextTimer >= this.period;
+    this.timer = nextTimer % this.period;
 
-    if (this.timer >= chargeTime) {
+    if (wrapped && this.periodStep > 0 && this.period > this.minPeriod) {
+      this.period = Math.max(this.minPeriod, this.period - this.periodStep);
+      this.timer = Math.min(this.timer, Math.max(0, this.period - this.pulseDuration - 0.1));
+    }
+
+    const activeChargeTime = this.period - this.pulseDuration;
+    const activeWarnStart = Math.max(0, activeChargeTime - this.warningDuration);
+
+    if (this.timer >= activeChargeTime) {
       this.active = true;
       this.isWarning = false;
       if (!wasActive) this.justDischarged = true;
-      const t = (this.timer - chargeTime) / this.pulseDuration;
+      const t = (this.timer - activeChargeTime) / this.pulseDuration;
       this.currentRadius = t * this.maxRadius;
     } else {
       this.active = false;
       this.currentRadius = 0;
-      this.isWarning = this.timer >= warnStart;
+      this.isWarning = this.timer >= activeWarnStart;
       if (this.isWarning && !wasWarning) this.justWarned = true;
     }
   }
@@ -1550,7 +1609,12 @@ export class EMPPulse {
       ctx.font = '700 10px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = blink > 0.5 ? '#fde047' : '#fb7185';
-      ctx.fillText('EMP WARNING!', this.x, this.y - 20);
+      ctx.fillText(`EMP WARN ${this.secondsToNextPulse.toFixed(1)}s`, this.x, this.y - 20);
+    } else if (!this.disabled && !this.active) {
+      ctx.font = '700 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.8)';
+      ctx.fillText(`EMP ${this.secondsToNextPulse.toFixed(1)}s`, this.x, this.y - 18);
     }
 
     // Active EMP shockwave ring
@@ -1631,6 +1695,15 @@ export class CupRotor {
     this.spinPhase = 0;
     this.currentWindRatio = 0.5;
     this.currentWindPercent = 50;
+    this.shutdownTimer = 0;
+  }
+
+  isShutdown() {
+    return this.shutdownTimer > 0;
+  }
+
+  triggerShutdown(duration = 2.6) {
+    this.shutdownTimer = Math.max(this.shutdownTimer, duration);
   }
 
   get rotorAngle() {
@@ -1638,11 +1711,15 @@ export class CupRotor {
   }
 
   rotateBy(deltaNorm) {
+    if (this.shutdownTimer > 0) return false;
     this.targetAngle += deltaNorm * 115;
+    return true;
   }
 
   toggle() {
+    if (this.shutdownTimer > 0) return false;
     this.targetAngle += 45;
+    return true;
   }
 
   containsPoint(wx, wy) {
@@ -1656,11 +1733,17 @@ export class CupRotor {
   }
 
   update(dt) {
+    if (this.shutdownTimer > 0) {
+      this.shutdownTimer = Math.max(0, this.shutdownTimer - dt);
+    }
     this.rawAngle = lerp(this.rawAngle, this.targetAngle, clamp(10 * dt, 0, 1));
     this.spinPhase += (0.8 + this.currentWindRatio * 8.5) * dt;
   }
 
   getStatusText() {
+    if (this.shutdownTimer > 0) {
+      return `${this.label} • SYS SHUTDOWN (${this.shutdownTimer.toFixed(1)}s)`;
+    }
     return `${this.label} • ${Math.round(this.rotorAngle)}° (${this.currentWindPercent}%)`;
   }
 
@@ -1737,8 +1820,13 @@ export class CupRotor {
 
     ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
-    ctx.fillText(`${this.label} ${Math.round(this.rotorAngle)}°`, this.x, this.y - this.radius - 16);
+    if (this.shutdownTimer > 0) {
+      ctx.fillStyle = '#fb7185';
+      ctx.fillText(`SHUTDOWN ${this.shutdownTimer.toFixed(1)}s`, this.x, this.y - this.radius - 16);
+    } else {
+      ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
+      ctx.fillText(`${this.label} ${Math.round(this.rotorAngle)}°`, this.x, this.y - this.radius - 16);
+    }
 
     ctx.restore();
   }
@@ -2006,14 +2094,27 @@ export class FrostValve {
     this.radius = radius;
     this.openness = openness; // 0..1
     this.targetOpen = openness;
+    this.shutdownTimer = 0;
+  }
+
+  isShutdown() {
+    return this.shutdownTimer > 0;
+  }
+
+  triggerShutdown(duration = 2.6) {
+    this.shutdownTimer = Math.max(this.shutdownTimer, duration);
   }
 
   adjust(delta) {
+    if (this.shutdownTimer > 0) return false;
     this.targetOpen = clamp(this.targetOpen + delta, 0, 1);
+    return true;
   }
 
   toggle() {
+    if (this.shutdownTimer > 0) return false;
     this.targetOpen = this.targetOpen >= 0.5 ? 0 : 1;
+    return true;
   }
 
   containsPoint(wx, wy) {
@@ -2027,10 +2128,16 @@ export class FrostValve {
   }
 
   update(dt) {
+    if (this.shutdownTimer > 0) {
+      this.shutdownTimer = Math.max(0, this.shutdownTimer - dt);
+    }
     this.openness = lerp(this.openness, this.targetOpen, clamp(8 * dt, 0, 1));
   }
 
   getStatusText() {
+    if (this.shutdownTimer > 0) {
+      return `${this.label} • SYS SHUTDOWN (${this.shutdownTimer.toFixed(1)}s)`;
+    }
     return `${this.label} • ${Math.round(this.openness * 100)}% OPEN`;
   }
 
@@ -2092,8 +2199,13 @@ export class FrostValve {
 
     ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
-    ctx.fillText(`${this.label} ${Math.round(this.openness * 100)}%`, this.x, this.y - this.radius - 13);
+    if (this.shutdownTimer > 0) {
+      ctx.fillStyle = '#fb7185';
+      ctx.fillText(`SHUTDOWN ${this.shutdownTimer.toFixed(1)}s`, this.x, this.y - this.radius - 13);
+    } else {
+      ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
+      ctx.fillText(`${this.label} ${Math.round(this.openness * 100)}%`, this.x, this.y - this.radius - 13);
+    }
 
     ctx.restore();
   }

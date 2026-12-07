@@ -1005,7 +1005,7 @@ export class UIManager {
       this.endMessage.textContent = won
         ? 'The glacial wind network is online and transmitting atmospheric telemetry.'
         : energyEmpty
-          ? 'The energy meter reached zero before all four wind towers stabilized.'
+          ? 'The energy meter reached zero before all wind towers stabilized.'
           : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
       this.endSectors.textContent = `${data.sectorsCleared} / ${data.totalSectors}`;
       this.endCores.textContent = String(data.totalCoresCollected);

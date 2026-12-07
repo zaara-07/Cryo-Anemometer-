@@ -328,76 +328,109 @@ export const LEVEL_DEFINITIONS = [
   {
     name: 'EMP Storm Survival',
     difficulty: 'Hard',
-    width: 2240,
+    environmentLabel: 'HIGH-SECURITY CRYOGENIC CHAMBER',
+    backdropTheme: 'high_security',
+    hasHoldObjective: true,
+    requiredHoldSeconds: 5.0,
+    hasEnergyLimit: true,
+    energyMaxSeconds: 150,
+    width: 2440,
     height: 580,
-    spawn: { x: 50, y: 430 },
-    ambientWind: { x: -75, y: 0 },
-    initialRuleId: 'mult4',
-    requiredCores: 4,
-    checkpoints: [
-      { x: 820, y: 440, stage: 2, ruleId: 'gt10' },
-      { x: 1560, y: 330, stage: 3, ruleId: 'odd' },
-    ],
+    spawn: { x: 52, y: 440 },
+    ambientWind: { x: -45, y: 0 },
+    initialRuleId: 'even',
+    requiredCores: 0,
+    checkpoints: [],
     platforms: [
-      { x: 0, y: 500, w: 250, h: 80, kind: 'solid' },
-      { x: 320, y: 440, w: 140, h: 22, kind: 'crumble' },
-      { x: 540, y: 370, w: 160, h: 22, kind: 'ice' },
-      { x: 790, y: 440, w: 170, h: 22, kind: 'solid' },
-      { x: 1040, y: 320, w: 150, h: 22, kind: 'crumble' },
-      { x: 1270, y: 240, w: 180, h: 22, kind: 'ice' },
-      { x: 1540, y: 330, w: 160, h: 22, kind: 'crumble' },
-      { x: 1780, y: 410, w: 140, h: 22, kind: 'ice' },
-      { x: 1990, y: 360, w: 250, h: 220, kind: 'solid' },
+      { x: 0, y: 500, w: 340, h: 80, kind: 'solid' },
+      { x: 430, y: 445, w: 120, h: 20, kind: 'crumble', moveRangeX: 52, moveRangeY: 0, moveSpeed: 1.5, movePhase: 0 },
+      { x: 620, y: 405, w: 340, h: 24, kind: 'ice' },
+      { x: 1035, y: 355, w: 115, h: 20, kind: 'crumble', moveRangeX: 46, moveRangeY: 22, moveSpeed: 1.65, movePhase: 1.1 },
+      { x: 1210, y: 330, w: 340, h: 24, kind: 'solid' },
+      { x: 1620, y: 380, w: 115, h: 20, kind: 'crumble', moveRangeX: 48, moveRangeY: 18, moveSpeed: 1.75, movePhase: 2.2 },
+      { x: 1790, y: 410, w: 295, h: 24, kind: 'ice' },
+      { x: 2095, y: 335, w: 90, h: 18, kind: 'crumble', moveRangeX: 20, moveRangeY: 26, moveSpeed: 1.65, movePhase: 0.6 },
+      { x: 2150, y: 290, w: 290, h: 290, kind: 'solid' },
     ],
     windZones: [
-      { x: 455, y: 170, w: 100, h: 350, forceX: 250, forceY: -1750, controlledBy: { type: 'rotor', index: 0 } },
-      { x: 960, y: 140, w: 110, h: 380, forceX: 190, forceY: -1880, pulsing: true, period: 3.1 },
-      { x: 1700, y: 150, w: 110, h: 360, forceX: 260, forceY: -1800, controlledBy: { type: 'valve', index: 0 } },
+      { x: 545, y: 215, w: 80, h: 255, forceX: 35, forceY: -1360 },
+      { x: 1140, y: 170, w: 80, h: 250, forceX: 30, forceY: -1360 },
+      { x: 2080, y: 150, w: 80, h: 250, forceX: 40, forceY: -1450 },
     ],
     rotors: [
-      { id: 'r4a', label: 'ROTOR-1', x: 150, y: 466, rotorAngle: 115, windDirection: 200, windStrength: 1.18, windResistance: 0.16 },
-      { id: 'r4b', label: 'ROTOR-2', x: 910, y: 406, rotorAngle: 170, windDirection: 90, windStrength: 1.12, windResistance: 0.15 },
-      { id: 'r4c', label: 'ROTOR-3', x: 1390, y: 206, rotorAngle: 130, windDirection: 45, windStrength: 1.15, windResistance: 0.15 },
+      { id: 'r4a', label: 'ROTOR-1', x: 135, y: 466, rotorAngle: 110, windDirection: 205, windStrength: 1.06, windResistance: 0.15 },
+      { id: 'r4b', label: 'ROTOR-2', x: 730, y: 371, rotorAngle: 265, windDirection: 150, windStrength: 1.06, windResistance: 0.15 },
+      { id: 'r4c', label: 'ROTOR-3', x: 1320, y: 296, rotorAngle: 20, windDirection: 235, windStrength: 1.05, windResistance: 0.15 },
+      { id: 'r4d', label: 'ROTOR-4', x: 1890, y: 376, rotorAngle: 145, windDirection: 315, windStrength: 1.06, windResistance: 0.15 },
+      { id: 'r4e', label: 'ROTOR-5', x: 2215, y: 256, rotorAngle: 40, windDirection: 175, windStrength: 1.08, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v4a', label: 'VALVE-1', x: 565, y: 348, openness: 0.85 },
-      { id: 'v4b', label: 'VALVE-2', x: 1810, y: 388, openness: 0.85 },
-      { id: 'v4c', label: 'VALVE-3', x: 1300, y: 218, openness: 0.85 },
+      { id: 'v4a', label: 'VALVE-1', x: 215, y: 478, openness: 0.35 },
+      { id: 'v4b', label: 'VALVE-2', x: 810, y: 383, openness: 0.38 },
+      { id: 'v4c', label: 'VALVE-3', x: 1400, y: 308, openness: 0.40 },
+      { id: 'v4d', label: 'VALVE-4', x: 1965, y: 388, openness: 0.35 },
+      { id: 'v4e', label: 'VALVE-5', x: 2295, y: 268, openness: 0.36 },
     ],
     towers: [
-      { id: 't4a', label: 'TOWER-1', x: 200, y: 408, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 82 },
-      { id: 't4b', label: 'TOWER-2', x: 920, y: 348, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
-      { id: 't4c', label: 'TOWER-3', x: 2015, y: 268, rotorIndex: 2, valveIndex: 2, targetMin: 55, targetMax: 78 },
+      { id: 't4a', label: 'TOWER-1', x: 282, y: 408, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 82 },
+      { id: 't4b', label: 'TOWER-2', x: 892, y: 313, rotorIndex: 1, valveIndex: 1, targetMin: 58, targetMax: 82 },
+      { id: 't4c', label: 'TOWER-3', x: 1480, y: 238, rotorIndex: 2, valveIndex: 2, targetMin: 58, targetMax: 82 },
+      { id: 't4d', label: 'TOWER-4', x: 2028, y: 318, rotorIndex: 3, valveIndex: 3, targetMin: 58, targetMax: 82 },
+      { id: 't4e', label: 'TOWER-5', x: 2368, y: 198, rotorIndex: 4, valveIndex: 4, targetMin: 58, targetMax: 82 },
     ],
     switches: [
-      { id: 's4', label: 'EMP-OFF', x: 815, y: 406, active: false, targetEmpIndex: 0 },
+      { id: 's4a', label: 'SHIELD-1', x: 645, y: 371, active: false, targetEmpIndex: 0 },
+      { id: 's4b', label: 'SHIELD-2', x: 1235, y: 296, active: false, targetEmpIndex: 1 },
+      { id: 's4c', label: 'SHIELD-3', x: 1815, y: 376, active: false, targetEmpIndex: 2 },
     ],
     spikes: [
-      { x: 600, y: 350, w: 42, h: 20, orientation: 'up' },
-      { x: 855, y: 420, w: 42, h: 20, orientation: 'up' },
-      { x: 1340, y: 220, w: 42, h: 20, orientation: 'up' },
+      { x: 1270, y: 310, w: 34, h: 20, orientation: 'up' },
     ],
     anemometers: [
-      { x: 740, y: 270, radius: 55, armCount: 4, angularSpeed: 2.3 },
-      { x: 1210, y: 165, radius: 52, armCount: 3, angularSpeed: -2.6 },
-      { x: 1680, y: 245, radius: 55, armCount: 4, angularSpeed: 2.2 },
+      { x: 585, y: 220, radius: 46, armCount: 3, angularSpeed: 2.2 },
+      { x: 1180, y: 185, radius: 48, armCount: 4, angularSpeed: -2.4 },
+      { x: 1715, y: 235, radius: 46, armCount: 3, angularSpeed: 2.3 },
     ],
     emps: [
-      { x: 875, y: 390, maxRadius: 84, period: 3.1, phase: 1.1 },
-      { x: 1620, y: 295, maxRadius: 86, period: 3.3, phase: 0.2 },
+      {
+        x: 750,
+        y: 300,
+        maxRadius: 122,
+        period: 6.8,
+        minPeriod: 3.6,
+        periodStep: 0.55,
+        phase: 1.4,
+        warningDuration: 1.35,
+        shutdownDuration: 2.6,
+        shutdownRadius: 210,
+      },
+      {
+        x: 1365,
+        y: 225,
+        maxRadius: 128,
+        period: 7.2,
+        minPeriod: 3.8,
+        periodStep: 0.55,
+        phase: 3.1,
+        warningDuration: 1.35,
+        shutdownDuration: 2.6,
+        shutdownRadius: 210,
+      },
+      {
+        x: 2095,
+        y: 260,
+        maxRadius: 132,
+        period: 6.6,
+        minPeriod: 3.5,
+        periodStep: 0.55,
+        phase: 0.5,
+        warningDuration: 1.35,
+        shutdownDuration: 2.6,
+        shutdownRadius: 215,
+      },
     ],
-    cores: [
-      { x: 390, y: 395, value: 8 },
-      { x: 615, y: 300, value: 10 },
-      { x: 665, y: 325, value: 12 },
-      { x: 900, y: 375, value: 13 },
-      { x: 1110, y: 275, value: 6 },
-      { x: 1365, y: 170, value: 15 },
-      { x: 1645, y: 285, value: 7 },
-      { x: 1850, y: 355, value: 12 },
-      { x: 1895, y: 355, value: 19 },
-    ],
-    goal: { x: 2110, y: 286 },
+    cores: [],
+    goal: null,
   },
   {
     name: 'The Ultimate Cryo Core',
@@ -1326,11 +1359,119 @@ export class Level {
   drawScreenOverlay(ctx) {
     if (this.isTrainingRoom) {
       this._drawTrainingOverlay(ctx);
+    } else if (this.backdropTheme === 'high_security') {
+      this._drawHighSecurityOverlay(ctx);
     } else if (this.hasHoldObjective) {
       this._drawVaultObjectiveOverlay(ctx);
     } else if (this.hasSimultaneousObjective) {
       this._drawTunnelObjectiveOverlay(ctx);
     }
+  }
+
+  _drawHighSecurityOverlay(ctx) {
+    const holdRatio = clamp(this.stabilityTimer / this.requiredHoldSeconds, 0, 1);
+    const energyRatio = this.energyMaxSeconds > 0 ? clamp(this.energySeconds / this.energyMaxSeconds, 0, 1) : 1;
+    const activeEmps = this.emps.filter((e) => !e.disabled);
+    const nextEmp = activeEmps.reduce(
+      (best, e) => (!best || e.secondsToNextPulse < best.secondsToNextPulse ? e : best),
+      null
+    );
+    const anyShutdown = [...this.rotors, ...this.valves].find((c) => c.shutdownTimer > 0) || null;
+    const lockedSwitch = this.switches.find((s) => s.lockoutTimer > 0) || null;
+
+    ctx.save();
+
+    // Left High-Security Chamber EMP Countdown & System Shutdown Card
+    ctx.fillStyle = 'rgba(10, 12, 26, 0.92)';
+    ctx.strokeStyle = nextEmp && nextEmp.isWarning
+      ? '#fbbf24'
+      : anyShutdown || lockedSwitch
+        ? '#fb7185'
+        : this.areTowersBalanced
+          ? '#22c55e'
+          : 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(24, 18, 502, 86, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5eead4';
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${this.environmentLabel} • DIFFICULTY: HARD`, 38, 36);
+
+    const empCountdownText = nextEmp
+      ? `NEXT EMP SURGE: ${nextEmp.secondsToNextPulse.toFixed(1)}s (INTERVAL ${nextEmp.period.toFixed(1)}s)`
+      : 'ALL EMP EMITTERS SHIELDED';
+    ctx.fillStyle = nextEmp && nextEmp.isWarning ? '#fde047' : nextEmp ? '#38bdf8' : '#4ade80';
+    ctx.font = '800 12px monospace';
+    ctx.fillText(empCountdownText, 38, 56);
+
+    ctx.fillStyle = anyShutdown || lockedSwitch ? '#fda4af' : '#94a3b8';
+    ctx.font = '600 11px monospace';
+    const subStatus = anyShutdown
+      ? `SYS SHUTDOWN: ${anyShutdown.label} (${anyShutdown.shutdownTimer.toFixed(1)}s) — OTHER CONTROLS ONLINE`
+      : lockedSwitch
+        ? `LOCKED SWITCH: ${lockedSwitch.label} (${lockedSwitch.lockoutTimer.toFixed(1)}s) — PLAN ROTOR ORDER`
+        : 'Strong EMPs speed up & lock the last used switch + local control.';
+    ctx.fillText(subStatus, 38, 76);
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 10px "Segoe UI", sans-serif';
+    ctx.fillText('Balance all 5 wind towers into GREEN for 5 continuous seconds before energy depletes.', 38, 94);
+
+    // Right 5-Second Hold + Energy Meter Card
+    const energyColor = energyRatio > 0.4 ? '#22c55e' : energyRatio > 0.2 ? '#facc15' : '#ef4444';
+    ctx.fillStyle = 'rgba(10, 12, 26, 0.92)';
+    ctx.strokeStyle = this.areTowersBalanced ? '#22c55e' : energyColor;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(546, 18, 390, 86, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px monospace';
+    ctx.fillText(`5-TOWER HOLD (${this.balancedTowers}/${this.totalTowers}):`, 562, 36);
+    ctx.fillStyle = this.areTowersBalanced ? '#4ade80' : '#38bdf8';
+    ctx.font = '800 12px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${this.stabilityTimer.toFixed(1)}s / ${this.requiredHoldSeconds.toFixed(1)}s`, 920, 36);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(562, 44, 358, 12, 6);
+    ctx.fill();
+    if (holdRatio > 0) {
+      ctx.fillStyle = holdRatio >= 1 ? '#22c55e' : '#5eead4';
+      ctx.beginPath();
+      ctx.roundRect(562, 44, Math.max(8, 358 * holdRatio), 12, 6);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px monospace';
+    ctx.fillText('CHAMBER ENERGY:', 562, 72);
+    ctx.fillStyle = energyColor;
+    ctx.font = '800 11px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${this.energyPercent}% (${Math.ceil(this.energySeconds)}s)`, 920, 72);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(562, 80, 358, 10, 5);
+    ctx.fill();
+    if (energyRatio > 0) {
+      ctx.fillStyle = energyColor;
+      ctx.beginPath();
+      ctx.roundRect(562, 80, Math.max(6, 358 * energyRatio), 10, 5);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   _drawTunnelObjectiveOverlay(ctx) {
