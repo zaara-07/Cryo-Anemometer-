@@ -695,7 +695,7 @@ export class Game {
 
   _handleDamage(respawnOnHit = false) {
     const damaged = this.player.takeDamage(this.particles, this.audio);
-    if (!damaged) return;
+    if (!damaged) return false;
 
     if (this.settings.shakeEnabled) {
       this.shakeTimer = 0.22;
@@ -713,6 +713,7 @@ export class Game {
       this.player.resetPosition(this.level.spawn.x, this.level.spawn.y);
       this.player.invulnTimer = 1.1;
     }
+    return true;
   }
 
   _activateCentralCore(core) {
@@ -1054,37 +1055,16 @@ export class Game {
       }
     }
 
-    // Check hazards
-    for (const spike of this.level.spikes) {
-      if (spike.hitsBody(this.player)) {
-        this._handleDamage(false);
-        this.player.vy = -320;
-        break;
+    // Check hazards via unified reusable ObstacleManager
+    const hazardHit = this.state === 'playing'
+      ? this.level.obstacleManager.checkHazardCollision(this.player)
+      : null;
+    if (hazardHit && this._handleDamage(false)) {
+      if (hazardHit.knockback.vx !== null && hazardHit.knockback.vx !== undefined) {
+        this.player.vx = hazardHit.knockback.vx;
       }
-    }
-
-    if (this.state === 'playing') {
-      for (const anem of this.level.anemometers) {
-        if (anem.hitsBody(this.player)) {
-          this._handleDamage(false);
-          const pushDir = this.player.x + this.player.w * 0.5 < anem.x ? -1 : 1;
-          this.player.vx = pushDir * 240;
-          this.player.vy = -260;
-          break;
-        }
-      }
-    }
-
-    if (this.state === 'playing') {
-      for (const emp of this.level.emps) {
-        if (emp.hitsBody(this.player)) {
-          this._handleDamage(false);
-          const pushDir = this.player.x + this.player.w * 0.5 < emp.x ? -1 : 1;
-          const force = emp.shutdownDuration > 0 ? 310 : 220;
-          this.player.vx = pushDir * force;
-          this.player.vy = -force;
-          break;
-        }
+      if (hazardHit.knockback.vy !== null && hazardHit.knockback.vy !== undefined) {
+        this.player.vy = hazardHit.knockback.vy;
       }
     }
 

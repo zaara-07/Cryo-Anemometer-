@@ -75,7 +75,52 @@ export class ParticleSystem {
   }
 }
 
-export class Platform {
+/**
+ * Base class for all reusable obstacles in Cryo Anemometer.
+ * Defines shared collision, pre-activation warning state, and knockback contracts.
+ */
+export class Obstacle {
+  constructor({ id = null, label = '', type = 'obstacle', x = 0, y = 0, w = 0, h = 0 } = {}) {
+    this.id = id;
+    this.label = label;
+    this.type = type;
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.solid = false;
+    this.warningActive = false;
+    this.dangerActive = false;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  get isWarning() {
+    return this.warningActive;
+  }
+
+  get isDanger() {
+    return this.dangerActive;
+  }
+
+  update(_dt) {}
+
+  hitsBody(body) {
+    if (!this.dangerActive || this.w <= 0 || this.h <= 0) return false;
+    return rectIntersects(body, this);
+  }
+
+  getKnockback(body) {
+    const cx = this.x + this.w * 0.5;
+    const bx = body.x + body.w * 0.5;
+    const pushDir = bx < cx ? -1 : 1;
+    return { vx: pushDir * 220, vy: -260 };
+  }
+
+  draw(_ctx) {}
+}
+
+export class Platform extends Obstacle {
   constructor({
     x,
     y,
@@ -86,13 +131,17 @@ export class Platform {
     moveRangeY = 0,
     moveSpeed = 1.4,
     movePhase = 0,
+    crumbleDelay = 0.65,
   }) {
-    this.x = x;
-    this.y = y;
+    super({
+      type: kind === 'crumble' ? 'frost_fracture' : 'platform',
+      x,
+      y,
+      w,
+      h,
+    });
     this.baseX = x;
     this.baseY = y;
-    this.w = w;
-    this.h = h;
     this.kind = kind; // 'solid' | 'ice' | 'crumble'
     this.solid = true;
     this.friction = kind === 'ice' ? 0.18 : 1.0;
@@ -106,6 +155,7 @@ export class Platform {
     this.dy = 0;
 
     // Crumble state
+    this.crumbleDelay = crumbleDelay;
     this.crumbleTimer = 0;
     this.respawnTimer = 0;
     this.isCrumbling = false;
@@ -114,10 +164,12 @@ export class Platform {
   onStepped(dt) {
     if (this.kind === 'crumble' && this.solid) {
       this.isCrumbling = true;
+      this.warningActive = true;
       this.crumbleTimer += dt;
-      if (this.crumbleTimer >= 0.55) {
+      if (this.crumbleTimer >= this.crumbleDelay) {
         this.solid = false;
         this.isCrumbling = false;
+        this.warningActive = false;
         this.crumbleTimer = 0;
         this.respawnTimer = 2.6;
       }
@@ -141,12 +193,17 @@ export class Platform {
     if (this.kind !== 'crumble') return;
     if (!this.solid) {
       this.respawnTimer -= dt;
+      this.warningActive = this.respawnTimer <= 0.6;
       if (this.respawnTimer <= 0) {
         this.solid = true;
         this.crumbleTimer = 0;
+        this.warningActive = false;
       }
     } else if (!this.isCrumbling && this.crumbleTimer > 0) {
       this.crumbleTimer = Math.max(0, this.crumbleTimer - dt * 0.5);
+      this.warningActive = this.crumbleTimer > 0;
+    } else if (!this.isCrumbling) {
+      this.warningActive = false;
     }
     this.isCrumbling = false;
   }
@@ -219,14 +276,23 @@ export class Platform {
         }
       }
     } else if (this.kind === 'crumble') {
-      const ratio = 1 - this.crumbleTimer / 0.55;
+      const ratio = 1 - clamp(this.crumbleTimer / Math.max(0.1, this.crumbleDelay), 0, 1);
       ctx.fillStyle = `rgba(56, 132, 178, ${0.42 + 0.42 * ratio})`;
       ctx.fillRect(this.x, this.y, this.w, this.h);
-      ctx.fillStyle = `rgba(224, 242, 254, ${0.35 + 0.3 * ratio})`;
-      ctx.fillRect(this.x, this.y, this.w, 3);
+      ctx.fillStyle = this.crumbleTimer > 0
+        ? '#fde047'
+        : `rgba(224, 242, 254, ${0.35 + 0.3 * ratio})`;
+      ctx.fillRect(this.x, this.y, this.w * (this.crumbleTimer > 0 ? ratio : 1), 3.5);
       ctx.strokeStyle = this.crumbleTimer > 0 ? '#facc15' : '#7dd3fc';
       ctx.lineWidth = 1.6;
       ctx.strokeRect(this.x, this.y, this.w, this.h);
+
+      if (this.crumbleTimer > 0.08) {
+        ctx.font = '700 8px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('CRACKING!', this.x + this.w * 0.5, this.y - 5);
+      }
 
       // Fracture lines
       ctx.strokeStyle = this.crumbleTimer > 0 ? '#fef08a' : '#e0f2fe';
@@ -272,7 +338,7 @@ export class Platform {
   }
 }
 
-export class WindZone {
+export class WindZone extends Obstacle {
   constructor({
     x,
     y,
@@ -285,13 +351,20 @@ export class WindZone {
     shiftPeriod = 0,
     shiftPhase = 0,
     pulsing = false,
+    unstable = false,
     period = 3.2,
+    warningDuration = 0.85,
     controlledBy = null,
   }) {
-    this.x = x;
-    this.y = y;
-    this.w = w;
-    this.h = h;
+    super({
+      type: unstable || pulsing || (shiftPeriod > 0 && (altForceX !== null || altForceY !== null))
+        ? 'unstable_wind'
+        : 'wind_zone',
+      x,
+      y,
+      w,
+      h,
+    });
     this.baseForceX = forceX;
     this.baseForceY = forceY;
     this.altForceX = altForceX;
@@ -301,7 +374,9 @@ export class WindZone {
     this.forceX = forceX;
     this.forceY = forceY;
     this.pulsing = pulsing;
+    this.unstable = unstable;
     this.period = period;
+    this.warningDuration = warningDuration;
     this.controlledBy = controlledBy;
     this.powerScale = 1;
     this.timer = 0;
@@ -316,25 +391,38 @@ export class WindZone {
 
   update(dt) {
     this.timer += dt;
+    this.warningActive = false;
+
     let fx = this.baseForceX;
     let fy = this.baseForceY;
     if (this.isShifting) {
-      const wave = Math.sin(((this.timer + this.shiftPhase) / this.shiftPeriod) * Math.PI * 2);
+      const cyclePos = ((this.timer + this.shiftPhase) % this.shiftPeriod) / this.shiftPeriod;
+      const wave = Math.sin(cyclePos * Math.PI * 2);
       const blend = clamp(0.5 + 0.72 * wave, 0, 1);
       fx = lerp(this.baseForceX, this.altForceX ?? this.baseForceX, blend);
       fy = lerp(this.baseForceY, this.altForceY ?? this.baseForceY, blend);
+      // Warn right before shifting peak reversal
+      if (Math.abs(wave) < 0.35) {
+        this.warningActive = true;
+      }
     }
     this.forceX = fx * this.powerScale;
     this.forceY = fy * Math.abs(this.powerScale);
 
     if (Math.abs(this.powerScale) < 0.1) {
       this.active = false;
+      this.warningActive = false;
       return;
     }
 
-    if (this.pulsing) {
-      const phase = (this.timer % this.period) / this.period;
-      this.active = phase < 0.62;
+    if (this.pulsing || this.unstable) {
+      const cycleT = this.timer % this.period;
+      const onDuration = this.period * 0.62;
+      const warnStart = Math.max(onDuration, this.period - this.warningDuration);
+      this.active = cycleT < onDuration;
+      if (!this.active && cycleT >= warnStart) {
+        this.warningActive = true;
+      }
     } else {
       this.active = true;
     }
@@ -362,8 +450,12 @@ export class WindZone {
     ctx.fillRect(this.x, this.y, this.w, this.h);
 
     // Side containment energy rails
-    ctx.strokeStyle = this.active ? 'rgba(94, 234, 212, 0.38)' : 'rgba(148, 163, 184, 0.16)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = this.warningActive
+      ? 'rgba(251, 191, 36, 0.72)'
+      : this.active
+        ? 'rgba(94, 234, 212, 0.38)'
+        : 'rgba(148, 163, 184, 0.16)';
+    ctx.lineWidth = this.warningActive ? 2.4 : 2;
     ctx.setLineDash([7, 7]);
     ctx.beginPath();
     ctx.moveTo(this.x, this.y);
@@ -372,6 +464,13 @@ export class WindZone {
     ctx.lineTo(this.x + this.w, this.y + this.h);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    if (!this.active && this.warningActive) {
+      ctx.font = '700 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('GUST WARNING!', this.x + this.w * 0.5, this.y + 18);
+    }
 
     // Metallic intake/exhaust tunnel vents at base & top
     ctx.fillStyle = '#132a46';
@@ -427,13 +526,15 @@ export class WindZone {
   }
 }
 
-export class CryoSpike {
+export class CryoSpike extends Obstacle {
   constructor({ x, y, w = 28, h = 22, orientation = 'up' }) {
-    this.x = x;
-    this.y = y;
-    this.w = w;
-    this.h = h;
+    super({ type: 'spike', x, y, w, h });
     this.orientation = orientation;
+    this.dangerActive = true;
+  }
+
+  getKnockback() {
+    return { vx: null, vy: -320 };
   }
 
   hitsBody(body) {
@@ -492,22 +593,61 @@ export class CryoSpike {
   }
 }
 
-export class RotatingAnemometer {
-  constructor({ x, y, radius = 58, armCount = 3, angularSpeed = 2.1, angle = 0 }) {
-    this.x = x;
-    this.y = y;
+export class RotatingAnemometer extends Obstacle {
+  constructor({
+    x,
+    y,
+    radius = 58,
+    armCount = 3,
+    angularSpeed = 2.1,
+    angle = 0,
+    cyclic = false,
+    activeDuration = 3.2,
+    warningDuration = 1.0,
+    cooldownDuration = 1.4,
+  }) {
+    super({ type: 'wind_blocker', x, y });
     this.radius = radius;
     this.armCount = armCount;
     this.angularSpeed = angularSpeed;
     this.angle = angle;
     this.cupRadius = 9;
+    this.cyclic = cyclic;
+    this.activeDuration = activeDuration;
+    this.warningDuration = warningDuration;
+    this.cooldownDuration = cooldownDuration;
+    this.cycleTimer = 0;
+    this.dangerActive = !cyclic;
   }
 
   update(dt) {
-    this.angle += this.angularSpeed * dt;
+    if (!this.cyclic) {
+      this.dangerActive = true;
+      this.warningActive = false;
+      this.angle += this.angularSpeed * dt;
+      return;
+    }
+
+    const total = this.cooldownDuration + this.warningDuration + this.activeDuration;
+    this.cycleTimer = (this.cycleTimer + dt) % total;
+
+    if (this.cycleTimer < this.cooldownDuration) {
+      this.dangerActive = false;
+      this.warningActive = false;
+      this.angle += this.angularSpeed * 0.25 * dt;
+    } else if (this.cycleTimer < this.cooldownDuration + this.warningDuration) {
+      this.dangerActive = false;
+      this.warningActive = true;
+      this.angle += this.angularSpeed * 0.55 * dt;
+    } else {
+      this.dangerActive = true;
+      this.warningActive = false;
+      this.angle += this.angularSpeed * dt;
+    }
   }
 
   hitsBody(body) {
+    if (!this.dangerActive) return false;
     const cx = body.x + body.w * 0.5;
     const cy = body.y + body.h * 0.5;
     const bodyRadius = Math.min(body.w, body.h) * 0.42;
@@ -525,15 +665,33 @@ export class RotatingAnemometer {
     return false;
   }
 
+  getKnockback(body) {
+    const pushDir = body.x + body.w * 0.5 < this.x ? -1 : 1;
+    return { vx: pushDir * 240, vy: -260 };
+  }
+
   draw(ctx) {
     ctx.save();
 
-    // Subtle danger ring
-    ctx.strokeStyle = 'rgba(251, 113, 133, 0.16)';
-    ctx.lineWidth = 1.5;
+    // Danger or spin-up warning perimeter ring
+    ctx.strokeStyle = this.warningActive
+      ? 'rgba(251, 191, 36, 0.72)'
+      : this.dangerActive
+        ? 'rgba(251, 113, 133, 0.22)'
+        : 'rgba(148, 163, 184, 0.16)';
+    ctx.lineWidth = this.warningActive ? 2.2 : 1.5;
+    if (this.warningActive) ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius + 4, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (this.warningActive) {
+      ctx.font = '700 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('BLADE WARN!', this.x, this.y - this.radius - 10);
+    }
 
     for (let i = 0; i < this.armCount; i++) {
       const a = this.angle + (i * Math.PI * 2) / this.armCount;
@@ -541,7 +699,7 @@ export class RotatingAnemometer {
       const tipY = this.y + Math.sin(a) * this.radius;
 
       // Arm rod
-      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeStyle = this.dangerActive ? '#cbd5e1' : '#64748b';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(this.x, this.y);
@@ -552,7 +710,7 @@ export class RotatingAnemometer {
       ctx.save();
       ctx.translate(tipX, tipY);
       ctx.rotate(a + Math.PI * 0.5);
-      ctx.fillStyle = '#fb7185';
+      ctx.fillStyle = this.warningActive ? '#facc15' : this.dangerActive ? '#fb7185' : '#475569';
       ctx.strokeStyle = '#ffe4e6';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -1528,7 +1686,7 @@ export class CryoLabBackdrop {
  * Periodic electromagnetic pulse emitter that charges and discharges a shockwave ring.
  * Players can avoid it by staying outside maxRadius or Cryo-Dashing through the wave.
  */
-export class EMPPulse {
+export class EMPPulse extends Obstacle {
   constructor({
     x,
     y,
@@ -1541,8 +1699,7 @@ export class EMPPulse {
     shutdownDuration = 0,
     shutdownRadius = 210,
   }) {
-    this.x = x;
-    this.y = y;
+    super({ type: 'emp_zone', x, y });
     this.maxRadius = maxRadius;
     this.basePeriod = period;
     this.period = period;
@@ -1572,6 +1729,8 @@ export class EMPPulse {
     if (this.disabled) {
       this.active = false;
       this.isWarning = false;
+      this.warningActive = false;
+      this.dangerActive = false;
       this.currentRadius = 0;
       return;
     }
@@ -1606,6 +1765,14 @@ export class EMPPulse {
       this.isWarning = this.timer >= activeWarnStart;
       if (this.isWarning && !wasWarning) this.justWarned = true;
     }
+    this.warningActive = this.isWarning;
+    this.dangerActive = this.active && !this.disabled;
+  }
+
+  getKnockback(body) {
+    const pushDir = body.x + body.w * 0.5 < this.x ? -1 : 1;
+    const force = this.shutdownDuration > 0 ? 310 : 220;
+    return { vx: pushDir * force, vy: -force };
   }
 
   hitsBody(body) {
@@ -2495,9 +2662,9 @@ export class RotatingAirVent {
  * Moving armored wind barrier gate that carries the probe as a solid surface
  * and throttles connected wind pathways while sweeping across their ducts.
  */
-export class MovingWindBarrier {
+export class MovingIceBarrier extends Obstacle {
   constructor({
-    id,
+    id = null,
     label = 'BARRIER',
     x,
     y,
@@ -2508,34 +2675,32 @@ export class MovingWindBarrier {
     moveSpeed = 1.45,
     movePhase = 0,
   }) {
-    this.id = id;
-    this.label = label;
-    this.x = x;
-    this.y = y;
+    super({ id, label, type: 'ice_barrier', x, y, w, h });
     this.baseX = x;
     this.baseY = y;
-    this.w = w;
-    this.h = h;
     this.solid = true;
     this.kind = 'barrier';
     this.moveRangeX = moveRangeX;
     this.moveRangeY = moveRangeY;
     this.moveSpeed = moveSpeed;
     this.moveTime = movePhase;
-    this.dx = 0;
-    this.dy = 0;
     this.isBlockingDuct = false;
+    this.nextDirSign = 1;
   }
 
   update(dt) {
     const prevX = this.x;
     const prevY = this.y;
     this.moveTime += dt * this.moveSpeed;
-    this.x = this.baseX + Math.sin(this.moveTime) * this.moveRangeX;
-    this.y = this.baseY + Math.sin(this.moveTime) * this.moveRangeY;
+    const s = Math.sin(this.moveTime);
+    const c = Math.cos(this.moveTime);
+    this.x = this.baseX + s * this.moveRangeX;
+    this.y = this.baseY + s * this.moveRangeY;
     this.dx = this.x - prevX;
     this.dy = this.y - prevY;
     this.isBlockingDuct = false;
+    this.warningActive = Math.abs(c) < 0.35;
+    this.nextDirSign = c >= 0 ? 1 : -1;
   }
 
   blocksPath(points = []) {
@@ -2564,7 +2729,7 @@ export class MovingWindBarrier {
     ctx.save();
 
     // Piston track guide line
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.25)';
+    ctx.strokeStyle = this.warningActive ? 'rgba(250, 204, 21, 0.5)' : 'rgba(248, 113, 113, 0.25)';
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -2575,15 +2740,18 @@ export class MovingWindBarrier {
 
     // Barrier housing
     ctx.fillStyle = this.isBlockingDuct ? '#3b1523' : '#162c44';
-    ctx.strokeStyle = this.isBlockingDuct ? '#fbbf24' : '#fb7185';
+    ctx.strokeStyle = this.warningActive ? '#fde047' : this.isBlockingDuct ? '#fbbf24' : '#7dd3fc';
     ctx.lineWidth = 2;
     ctx.fillRect(this.x, this.y, this.w, this.h);
     ctx.strokeRect(this.x, this.y, this.w, this.h);
 
-    // Hazard chevron stripes inside barrier
-    ctx.strokeStyle = this.isBlockingDuct ? '#facc15' : 'rgba(251, 113, 133, 0.55)';
+    // Crystalline ice highlight & hazard chevron stripes inside barrier
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+    ctx.fillRect(this.x + 2, this.y + 2, this.w - 4, 4);
+
+    ctx.strokeStyle = this.isBlockingDuct ? '#facc15' : 'rgba(125, 211, 252, 0.55)';
     ctx.lineWidth = 2;
-    for (let sy = this.y + 10; sy < this.y + this.h - 6; sy += 14) {
+    for (let sy = this.y + 12; sy < this.y + this.h - 6; sy += 14) {
       ctx.beginPath();
       ctx.moveTo(this.x + 3, sy);
       ctx.lineTo(this.x + this.w - 3, sy - 6);
@@ -2592,11 +2760,20 @@ export class MovingWindBarrier {
 
     ctx.font = '700 8px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.isBlockingDuct ? '#fde047' : '#fda4af';
-    ctx.fillText(this.isBlockingDuct ? 'DAMPING' : this.label, this.x + this.w * 0.5, this.y - 5);
+    ctx.fillStyle = this.warningActive ? '#fde047' : this.isBlockingDuct ? '#fbbf24' : '#bae6fd';
+    const dirSymbol = Math.abs(this.moveRangeY) >= Math.abs(this.moveRangeX)
+      ? (this.nextDirSign > 0 ? '▼' : '▲')
+      : (this.nextDirSign > 0 ? '►' : '◄');
+    ctx.fillText(
+      this.isBlockingDuct ? `DAMP ${dirSymbol}` : `${this.label} ${dirSymbol}`,
+      this.x + this.w * 0.5,
+      this.y - 5
+    );
     ctx.restore();
   }
 }
+
+export class MovingWindBarrier extends MovingIceBarrier {}
 
 /**
  * Connected wind-path duct routing airflow from rotor & valves to a target AnemometerTower.
@@ -2919,5 +3096,85 @@ export class CentralPowerCore {
     ctx.fillText(caption, cx, this.y - 10);
 
     ctx.restore();
+  }
+}
+
+export class BrittleFrostFracture extends Platform {
+  constructor(config) {
+    super({ ...config, kind: 'crumble' });
+  }
+}
+
+export class RotatingWindBlocker extends RotatingAnemometer {
+  constructor(config) {
+    super({ cyclic: true, ...config });
+  }
+}
+
+export class EMPZone extends EMPPulse {}
+
+export class UnstableWindRegion extends WindZone {
+  constructor(config) {
+    super({ unstable: true, pulsing: true, ...config });
+  }
+}
+
+export const OBSTACLE_REGISTRY = {
+  frost_fracture: BrittleFrostFracture,
+  ice_barrier: MovingIceBarrier,
+  wind_blocker: RotatingWindBlocker,
+  emp_zone: EMPZone,
+  unstable_wind: UnstableWindRegion,
+  spike: CryoSpike,
+  anemometer: RotatingAnemometer,
+  emp: EMPPulse,
+};
+
+/**
+ * Instantiates a registered obstacle object from a declarative level config.
+ */
+export function createObstacle(config) {
+  const Ctor = OBSTACLE_REGISTRY[config?.type];
+  if (!Ctor) {
+    throw new Error(`Unknown obstacle type: ${config?.type}`);
+  }
+  return new Ctor(config);
+}
+
+/**
+ * Coordinates lifecycle, collision detection, and categorization for reusable obstacles.
+ */
+export class ObstacleManager {
+  constructor() {
+    this.items = [];
+    this._seen = new Set();
+  }
+
+  clear() {
+    this.items.length = 0;
+    this._seen.clear();
+  }
+
+  add(obstacle) {
+    if (!obstacle || this._seen.has(obstacle)) return obstacle;
+    this._seen.add(obstacle);
+    this.items.push(obstacle);
+    return obstacle;
+  }
+
+  addMany(list = []) {
+    for (const item of list) this.add(item);
+  }
+
+  checkHazardCollision(body) {
+    for (const obs of this.items) {
+      if (obs.hitsBody && obs.hitsBody(body)) {
+        return {
+          obstacle: obs,
+          knockback: obs.getKnockback ? obs.getKnockback(body) : { vx: 0, vy: -260 },
+        };
+      }
+    }
+    return null;
   }
 }

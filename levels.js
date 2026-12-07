@@ -9,12 +9,14 @@ import {
   EMPPulse,
   FrostValve,
   MovingWindBarrier,
+  ObstacleManager,
   Platform,
   RotatingAirVent,
   RotatingAnemometer,
   RuleCheckpoint,
   WindPathway,
   WindZone,
+  createObstacle,
 } from './obstacles.js';
 import { clamp, getArithmeticRule, lerp } from './physics.js';
 
@@ -389,7 +391,7 @@ export const LEVEL_DEFINITIONS = [
     ],
     anemometers: [
       { x: 585, y: 220, radius: 46, armCount: 3, angularSpeed: 2.2 },
-      { x: 1180, y: 185, radius: 48, armCount: 4, angularSpeed: -2.4 },
+      { x: 1180, y: 185, radius: 48, armCount: 4, angularSpeed: -2.4, cyclic: true, warningDuration: 1.0 },
       { x: 1715, y: 235, radius: 46, armCount: 3, angularSpeed: 2.3 },
     ],
     emps: [
@@ -608,8 +610,8 @@ export const LEVEL_DEFINITIONS = [
     ],
     anemometers: [
       { x: 685, y: 215, radius: 46, armCount: 4, angularSpeed: 2.5 },
-      { x: 1175, y: 185, radius: 48, armCount: 4, angularSpeed: -2.6 },
-      { x: 1685, y: 225, radius: 48, armCount: 4, angularSpeed: 2.8 },
+      { x: 1175, y: 185, radius: 48, armCount: 4, angularSpeed: -2.6, cyclic: true, warningDuration: 1.0 },
+      { x: 1685, y: 225, radius: 48, armCount: 4, angularSpeed: 2.8, cyclic: true, warningDuration: 1.0 },
       { x: 2555, y: 190, radius: 44, armCount: 3, angularSpeed: -2.8 },
     ],
     emps: [
@@ -1225,8 +1227,8 @@ export class Level {
     this.windVents = (def.windVents || []).map((v) => new RotatingAirVent(v));
     this.windBarriers = (def.windBarriers || []).map((b) => new MovingWindBarrier(b));
     this.windPathways = (def.windPathways || []).map((wp) => new WindPathway(wp));
-    this.spikes = def.spikes.map((s) => new CryoSpike(s));
-    this.anemometers = def.anemometers.map((a) => new RotatingAnemometer(a));
+    this.spikes = (def.spikes || []).map((s) => new CryoSpike(s));
+    this.anemometers = (def.anemometers || []).map((a) => new RotatingAnemometer(a));
     this.emps = (def.emps || []).map((e) => new EMPPulse(e));
     this.rotors = (def.rotors || []).map((r) => new CupRotor(r));
     this.valves = (def.valves || []).map((v) => new FrostValve(v));
@@ -1236,6 +1238,26 @@ export class Level {
     this.checkpoints = (def.checkpoints || []).map((cp) => new RuleCheckpoint(cp));
     this.cores = def.cores.map((c) => new CryoCore(c));
     this.goal = def.goal ? new BeaconGoal(def.goal) : null;
+
+    // Reusable declarative obstacle factory & unified obstacle manager
+    this.obstacleManager = new ObstacleManager();
+    for (const cfg of def.obstacles || []) {
+      const obs = createObstacle(cfg);
+      if (cfg.type === 'frost_fracture') this.platforms.push(obs);
+      else if (cfg.type === 'ice_barrier') this.windBarriers.push(obs);
+      else if (cfg.type === 'wind_blocker' || cfg.type === 'anemometer') this.anemometers.push(obs);
+      else if (cfg.type === 'emp_zone' || cfg.type === 'emp') this.emps.push(obs);
+      else if (cfg.type === 'unstable_wind') this.windZones.push(obs);
+      else if (cfg.type === 'spike') this.spikes.push(obs);
+      this.obstacleManager.add(obs);
+    }
+
+    this.obstacleManager.addMany(this.spikes);
+    this.obstacleManager.addMany(this.anemometers);
+    this.obstacleManager.addMany(this.emps);
+    this.obstacleManager.addMany(this.windBarriers);
+    this.obstacleManager.addMany(this.windZones);
+    this.obstacleManager.addMany(this.platforms.filter((p) => p.kind === 'crumble'));
 
     this.requiredCores = def.requiredCores ?? Math.max(0, Math.floor(this.cores.length * 0.5));
     this.stage = 1;
