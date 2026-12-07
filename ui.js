@@ -1375,16 +1375,21 @@ export class UIManager {
     if (this.hudTowers) {
       this.hudTowers.textContent = `${balancedTowers} / ${totalTowers}`;
     }
-    if (this.hudTowerGauges && towers.length > 0) {
-      const chipsHtml = towers
-        .map((t, i) => {
-          const st = t.getIndicatorState();
-          return `<div class="tower-chip" style="border-color:${st.color}66"><span class="tower-chip-dot" style="background:${st.color}"></span><span>T${i + 1}</span><span style="color:${st.color}">${Math.round(t.displayPercent)}%</span></div>`;
-        })
-        .join('');
-      if (this._lastTowerChips !== chipsHtml) {
-        this._lastTowerChips = chipsHtml;
-        this.hudTowerGauges.innerHTML = chipsHtml;
+    if (this.hudTowerGauges) {
+      if (towers.length > 0) {
+        const chipsHtml = towers
+          .map((t, i) => {
+            const st = t.getIndicatorState();
+            return `<div class="tower-chip" style="border-color:${st.color}66"><span class="tower-chip-dot" style="background:${st.color}"></span><span>T${i + 1}</span><span style="color:${st.color}">${Math.round(t.displayPercent)}%</span></div>`;
+          })
+          .join('');
+        if (this._lastTowerChips !== chipsHtml) {
+          this._lastTowerChips = chipsHtml;
+          this.hudTowerGauges.innerHTML = chipsHtml;
+        }
+      } else if (this._lastTowerChips) {
+        this._lastTowerChips = '';
+        this.hudTowerGauges.innerHTML = '';
       }
     }
     if (this.hudTarget) {

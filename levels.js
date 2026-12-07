@@ -220,7 +220,7 @@ export const LEVEL_DEFINITIONS = [
     windBarriers: [
       { id: 'wb1', label: 'BARRIER-1', x: 612, y: 345, w: 22, h: 72, moveRangeX: 0, moveRangeY: 44, moveSpeed: 1.4, movePhase: 0 },
       { id: 'wb2', label: 'BARRIER-2', x: 855, y: 218, w: 24, h: 72, moveRangeX: 90, moveRangeY: 0, moveSpeed: 1.35, movePhase: 1.2 },
-      { id: 'wb3', label: 'BARRIER-3', x: 1712, y: 265, w: 22, h: 74, moveRangeX: 0, moveRangeY: 48, moveSpeed: 1.5, movePhase: 2.3 },
+      { id: 'wb3', label: 'BARRIER-3', x: 1712, y: 232, w: 22, h: 74, moveRangeX: 0, moveRangeY: 58, moveSpeed: 1.5, movePhase: 2.3 },
     ],
     windPathways: [
       {

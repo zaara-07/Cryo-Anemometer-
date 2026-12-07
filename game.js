@@ -288,13 +288,25 @@ export class Game {
       if (this.state !== 'playing' || !this.hoveredEquipment) return;
       e.preventDefault();
       this.audio.unlock();
+      const ctrl = this.hoveredEquipment;
       const delta = e.deltaY < 0 ? 0.16 : -0.16;
-      if (this.hoveredEquipment.kind === 'rotor') {
-        this.hoveredEquipment.rotateBy(delta);
-        this.selectedEquipment = this.hoveredEquipment;
-      } else if (this.hoveredEquipment.kind === 'valve') {
-        this.hoveredEquipment.adjust(delta);
-        this.selectedEquipment = this.hoveredEquipment;
+      const prevMetric = this._measureEquipmentMetric(ctrl);
+      if (ctrl.kind === 'rotor') {
+        if (ctrl.isShutdown()) {
+          this._notifyControlShutdown(ctrl);
+        } else if (ctrl.rotateBy(delta)) {
+          this.audio.playRotorRotate();
+          this._trackAdjustmentQuality(ctrl, prevMetric, 0.08);
+          this.selectedEquipment = ctrl;
+        }
+      } else if (ctrl.kind === 'valve') {
+        if (ctrl.isShutdown()) {
+          this._notifyControlShutdown(ctrl);
+        } else if (ctrl.adjust(delta)) {
+          this.audio.playValve(ctrl.targetOpen);
+          this._trackAdjustmentQuality(ctrl, prevMetric, 0.08);
+          this.selectedEquipment = ctrl;
+        }
       }
     }, { passive: false });
   }
@@ -1099,6 +1111,19 @@ export class Game {
     return false;
   }
 
+  _findClosestEquipment(items = []) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const item of items) {
+      const d = item.distanceToBody(this.player);
+      if (d < bestDist) {
+        bestDist = d;
+        best = item;
+      }
+    }
+    return best;
+  }
+
   _updateEquipmentInteraction(dt) {
     let closest = null;
     let bestDist = 92;
@@ -1123,56 +1148,79 @@ export class Game {
         ? this.engagedEquipment
         : this.selectedEquipment?.kind === 'rotor'
           ? this.selectedEquipment
-          : this.level.rotors[0] || null;
+          : this._findClosestEquipment(this.level.rotors);
 
     const valveTarget =
       this.engagedEquipment?.kind === 'valve'
         ? this.engagedEquipment
         : this.selectedEquipment?.kind === 'valve'
           ? this.selectedEquipment
-          : this.level.valves[0] || null;
+          : this._findClosestEquipment(this.level.valves);
 
     // Clickable button hold controls
     if (rotorTarget) {
-      const prevM = this._measureEquipmentMetric(rotorTarget);
-      let moved = false;
-      if (this.equipmentInput.rotorLeft && rotorTarget.rotateBy(-1.45 * dt)) moved = true;
-      if (this.equipmentInput.rotorRight && rotorTarget.rotateBy(1.45 * dt)) moved = true;
-      if (moved) {
-        this.audio.playRotorRotate();
-        this._trackAdjustmentQuality(rotorTarget, prevM, dt);
+      const wantsRotor = this.equipmentInput.rotorLeft || this.equipmentInput.rotorRight;
+      if (wantsRotor && rotorTarget.isShutdown()) {
+        if (this.ruleFeedbackTimer <= 0.1) this._notifyControlShutdown(rotorTarget);
+      } else {
+        const prevM = this._measureEquipmentMetric(rotorTarget);
+        let moved = false;
+        if (this.equipmentInput.rotorLeft && rotorTarget.rotateBy(-1.45 * dt)) moved = true;
+        if (this.equipmentInput.rotorRight && rotorTarget.rotateBy(1.45 * dt)) moved = true;
+        if (moved) {
+          this.audio.playRotorRotate();
+          this._trackAdjustmentQuality(rotorTarget, prevM, dt);
+        }
       }
     }
     if (valveTarget) {
-      const prevM = this._measureEquipmentMetric(valveTarget);
-      let moved = false;
-      if (this.equipmentInput.valveOpen && valveTarget.adjust(1.15 * dt)) moved = true;
-      if (this.equipmentInput.valveClose && valveTarget.adjust(-1.15 * dt)) moved = true;
-      if (moved) {
-        this.audio.playValve(valveTarget.targetOpen);
-        this._trackAdjustmentQuality(valveTarget, prevM, dt);
+      const wantsValve = this.equipmentInput.valveOpen || this.equipmentInput.valveClose;
+      if (wantsValve && valveTarget.isShutdown()) {
+        if (this.ruleFeedbackTimer <= 0.1) this._notifyControlShutdown(valveTarget);
+      } else {
+        const prevM = this._measureEquipmentMetric(valveTarget);
+        let moved = false;
+        if (this.equipmentInput.valveOpen && valveTarget.adjust(1.15 * dt)) moved = true;
+        if (this.equipmentInput.valveClose && valveTarget.adjust(-1.15 * dt)) moved = true;
+        if (moved) {
+          this.audio.playValve(valveTarget.targetOpen);
+          this._trackAdjustmentQuality(valveTarget, prevM, dt);
+        }
       }
     }
 
     // Keyboard controls when engaged or closing nearby valve with S/Down
     if (this.engagedEquipment) {
-      const prevM = this._measureEquipmentMetric(this.engagedEquipment);
-      let moved = false;
-      if (this.engagedEquipment.kind === 'rotor') {
-        if (this.input.left && this.engagedEquipment.rotateBy(-1.45 * dt)) moved = true;
-        if (this.input.right && this.engagedEquipment.rotateBy(1.45 * dt)) moved = true;
-        if (moved) this.audio.playRotorRotate();
-      } else if (this.engagedEquipment.kind === 'valve') {
-        if (this.input.up && this.engagedEquipment.adjust(1.15 * dt)) moved = true;
-        if (this.input.down && this.engagedEquipment.adjust(-1.15 * dt)) moved = true;
-        if (moved) this.audio.playValve(this.engagedEquipment.targetOpen);
+      if (this.engagedEquipment.isShutdown()) {
+        const tryingKey =
+          (this.engagedEquipment.kind === 'rotor' && (this.input.left || this.input.right)) ||
+          (this.engagedEquipment.kind === 'valve' && (this.input.up || this.input.down));
+        if (tryingKey && this.ruleFeedbackTimer <= 0.1) {
+          this._notifyControlShutdown(this.engagedEquipment);
+        }
+      } else {
+        const prevM = this._measureEquipmentMetric(this.engagedEquipment);
+        let moved = false;
+        if (this.engagedEquipment.kind === 'rotor') {
+          if (this.input.left && this.engagedEquipment.rotateBy(-1.45 * dt)) moved = true;
+          if (this.input.right && this.engagedEquipment.rotateBy(1.45 * dt)) moved = true;
+          if (moved) this.audio.playRotorRotate();
+        } else if (this.engagedEquipment.kind === 'valve') {
+          if (this.input.up && this.engagedEquipment.adjust(1.15 * dt)) moved = true;
+          if (this.input.down && this.engagedEquipment.adjust(-1.15 * dt)) moved = true;
+          if (moved) this.audio.playValve(this.engagedEquipment.targetOpen);
+        }
+        if (moved) this._trackAdjustmentQuality(this.engagedEquipment, prevM, dt);
       }
-      if (moved) this._trackAdjustmentQuality(this.engagedEquipment, prevM, dt);
     } else if (valveTarget && this.input.down) {
-      const prevM = this._measureEquipmentMetric(valveTarget);
-      if (valveTarget.adjust(-1.15 * dt)) {
-        this.audio.playValve(valveTarget.targetOpen);
-        this._trackAdjustmentQuality(valveTarget, prevM, dt);
+      if (valveTarget.isShutdown()) {
+        if (this.ruleFeedbackTimer <= 0.1) this._notifyControlShutdown(valveTarget);
+      } else {
+        const prevM = this._measureEquipmentMetric(valveTarget);
+        if (valveTarget.adjust(-1.15 * dt)) {
+          this.audio.playValve(valveTarget.targetOpen);
+          this._trackAdjustmentQuality(valveTarget, prevM, dt);
+        }
       }
     }
 
