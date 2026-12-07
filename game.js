@@ -413,11 +413,16 @@ export class Game {
     this.sectorsCleared = 0;
     this.loadLevel(index, true);
     this.state = 'playing';
-    this.ui.showScreen('playing', {
+    this.ui.showScreen('playing', this._playingScreenData());
+  }
+
+  _playingScreenData() {
+    return {
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
-      hideRuleAndCores: Boolean(this.level.hasHoldObjective),
-    });
+      hideRuleAndCores: Boolean(this.level.isTowerOnlyLevel),
+      hasEnergyLimit: Boolean(this.level.hasEnergyLimit),
+    };
   }
 
   loadLevel(index, fullResetLives = false) {
@@ -449,7 +454,7 @@ export class Game {
     this.camera.x = 0;
     this.camera.y = 0;
     this.ui.hideRuleChangeBanner();
-    if (!this.level.hasHoldObjective) {
+    if (!this.level.isTowerOnlyLevel) {
       this._applyRuleChange(this.level.activeRule.id, this.level.stage, false);
     }
     this._syncHUD();
@@ -551,6 +556,8 @@ export class Game {
     const { score, stars } = calculateLevelScore({
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
+      hasEnergyLimit: Boolean(this.level.hasEnergyLimit),
+      energyPercent: this.level.energyPercent,
       moves: this.level.moves || 0,
       wrongMoves: this.level.wrongMoves || 0,
       collectedCores: this.level.collectedCores,
@@ -575,8 +582,8 @@ export class Game {
         sectorName: this.level.name,
         score,
         stars,
-        cores: this.level.hasHoldObjective ? this.level.balancedTowers : this.level.collectedCores,
-        totalCores: this.level.hasHoldObjective ? this.level.totalTowers : this.level.totalCores,
+        cores: this.level.isTowerOnlyLevel ? this.level.balancedTowers : this.level.collectedCores,
+        totalCores: this.level.isTowerOnlyLevel ? this.level.totalTowers : this.level.totalCores,
         time: this.levelTime,
         unlimitedTime: Boolean(this.level.unlimitedTime),
         peakWind: this.level.isTutorialGrid ? 100 : this.level.averageWindPercent,
@@ -588,11 +595,7 @@ export class Game {
     this.audio.playClick();
     this.loadLevel(this.levelIndex, true);
     this.state = 'playing';
-    this.ui.showScreen('playing', {
-      isTutorialGrid: Boolean(this.level.isTutorialGrid),
-      isTrainingRoom: Boolean(this.level.isTrainingRoom),
-      hideRuleAndCores: Boolean(this.level.hasHoldObjective),
-    });
+    this.ui.showScreen('playing', this._playingScreenData());
   }
 
   advanceLevel() {
@@ -600,11 +603,7 @@ export class Game {
     if (this.levelIndex + 1 < LEVEL_DEFINITIONS.length) {
       this.loadLevel(this.levelIndex + 1, false);
       this.state = 'playing';
-      this.ui.showScreen('playing', {
-        isTutorialGrid: Boolean(this.level.isTutorialGrid),
-        isTrainingRoom: Boolean(this.level.isTrainingRoom),
-        hideRuleAndCores: Boolean(this.level.hasHoldObjective),
-      });
+      this.ui.showScreen('playing', this._playingScreenData());
     } else {
       this.state = 'victory';
       this.ui.showScreen('victory', {
@@ -656,11 +655,7 @@ export class Game {
   resumeGame() {
     this.audio.playClick();
     this.state = 'playing';
-    this.ui.showScreen('playing', {
-      isTutorialGrid: Boolean(this.level.isTutorialGrid),
-      isTrainingRoom: Boolean(this.level.isTrainingRoom),
-      hideRuleAndCores: Boolean(this.level.hasHoldObjective),
-    });
+    this.ui.showScreen('playing', this._playingScreenData());
   }
 
   toggleMute() {
@@ -1044,8 +1039,22 @@ export class Game {
       this._handleDamage(true);
     }
 
-    // Check continuous wind-tower hold completion (Level 1: 3s, Level 2: 5s)
-    if (this.state === 'playing' && this.level.isHoldComplete) {
+    // Energy meter failure condition (Level 3 Underground Wind Tunnel)
+    if (this.state === 'playing' && this.level.hasEnergyLimit && this.level.energySeconds <= 0) {
+      this.audio.playHit();
+      this.state = 'gameOver';
+      this.audio.updateWindIntensity(0, false);
+      this.ui.showScreen('gameOver', {
+        energyDepleted: true,
+        sectorsCleared: this.sectorsCleared,
+        totalSectors: LEVEL_DEFINITIONS.length,
+        totalCoresCollected: this.totalCoresCollected,
+      });
+      return;
+    }
+
+    // Check hold-based or simultaneous wind-tower objective completion (Levels 1-3)
+    if (this.state === 'playing' && this.level.isObjectiveComplete) {
       for (const t of this.level.towers) {
         this.particles.emit(t.x + t.w * 0.5, t.y + 20, 20, {
           color: '#22c55e',
@@ -1131,6 +1140,7 @@ export class Game {
       totalTowers: this.level.totalTowers,
       windPercent,
       windColor,
+      energyPercent: this.level.energyPercent,
       lives: this.player.lives,
       dashCharge: this.player.dashCharge,
     });
@@ -1151,8 +1161,8 @@ export class Game {
       return;
     }
 
-    // Parallax cryogenic storage facility interior
-    this.facilityBackdrop.draw(ctx, this.camera.x);
+    // Parallax cryogenic storage facility or underground tunnel interior
+    this.facilityBackdrop.draw(ctx, this.camera.x, this.level.backdropTheme);
 
     // Ambient snowfall
     this._drawSnow(ctx);

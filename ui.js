@@ -708,6 +708,9 @@ export class UIManager {
     this.hudTowers = document.getElementById('hud-towers');
     this.hudWind = document.getElementById('hud-wind');
     this.hudWindBar = document.getElementById('hud-wind-bar');
+    this.hudEnergyPill = document.getElementById('hud-energy-pill');
+    this.hudEnergyBar = document.getElementById('hud-energy-bar');
+    this.hudEnergy = document.getElementById('hud-energy');
     this.hudStage = document.getElementById('hud-stage');
     this.hudRule = document.getElementById('hud-rule');
     this.hudRulePill = this.hudRule ? this.hudRule.closest('.hud-pill') : null;
@@ -969,6 +972,9 @@ export class UIManager {
     if (this.hudCoresPill) {
       this.hudCoresPill.classList.toggle('hidden', hideRuleAndCores);
     }
+    if (this.hudEnergyPill) {
+      this.hudEnergyPill.classList.toggle('hidden', !Boolean(data.hasEnergyLimit));
+    }
     this.interactionBar.classList.toggle('hidden', state !== 'playing' || Boolean(data.isTutorialGrid));
     this.updateTouchVisibility(state === 'playing');
 
@@ -989,11 +995,18 @@ export class UIManager {
       this._setPanelVisible(this.screens.levelComplete, true);
     } else if (state === 'victory' || state === 'gameOver') {
       const won = state === 'victory';
-      this.endBadge.textContent = won ? 'CALIBRATION COMPLETE' : 'SIGNAL LOST';
-      this.endTitle.textContent = won ? 'All Cryo Stations Calibrated!' : 'Probe Integrity Failed';
+      const energyEmpty = Boolean(data.energyDepleted);
+      this.endBadge.textContent = won ? 'CALIBRATION COMPLETE' : energyEmpty ? 'ENERGY DEPLETED' : 'SIGNAL LOST';
+      this.endTitle.textContent = won
+        ? 'All Cryo Stations Calibrated!'
+        : energyEmpty
+          ? 'Tunnel Core Powered Down'
+          : 'Probe Integrity Failed';
       this.endMessage.textContent = won
         ? 'The glacial wind network is online and transmitting atmospheric telemetry.'
-        : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
+        : energyEmpty
+          ? 'The energy meter reached zero before all four wind towers stabilized.'
+          : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
       this.endSectors.textContent = `${data.sectorsCleared} / ${data.totalSectors}`;
       this.endCores.textContent = String(data.totalCoresCollected);
       this._setPanelVisible(this.screens.end, true);
@@ -1041,6 +1054,7 @@ export class UIManager {
     totalTowers = 0,
     windPercent = 0,
     windColor = '#38bdf8',
+    energyPercent = 100,
     lives,
     dashCharge,
   }) {
@@ -1056,6 +1070,14 @@ export class UIManager {
     if (this.hudWindBar) {
       this.hudWindBar.style.width = `${Math.max(0, Math.min(100, windPercent))}%`;
       this.hudWindBar.style.background = windColor;
+    }
+    if (this.hudEnergy && this.hudEnergyBar) {
+      const safeEnergy = Math.max(0, Math.min(100, Math.round(energyPercent)));
+      const energyColor = safeEnergy > 40 ? '#22c55e' : safeEnergy > 20 ? '#facc15' : '#ef4444';
+      this.hudEnergy.textContent = `${safeEnergy}%`;
+      this.hudEnergy.style.color = energyColor;
+      this.hudEnergyBar.style.width = `${safeEnergy}%`;
+      this.hudEnergyBar.style.background = energyColor;
     }
     this.hudLives.textContent = String(lives);
     this.hudDashBar.style.width = `${Math.round(dashCharge * 100)}%`;

@@ -273,13 +273,31 @@ export class Platform {
 }
 
 export class WindZone {
-  constructor({ x, y, w, h, forceX = 0, forceY = -1750, pulsing = false, period = 3.2, controlledBy = null }) {
+  constructor({
+    x,
+    y,
+    w,
+    h,
+    forceX = 0,
+    forceY = -1750,
+    altForceX = null,
+    altForceY = null,
+    shiftPeriod = 0,
+    shiftPhase = 0,
+    pulsing = false,
+    period = 3.2,
+    controlledBy = null,
+  }) {
     this.x = x;
     this.y = y;
     this.w = w;
     this.h = h;
     this.baseForceX = forceX;
     this.baseForceY = forceY;
+    this.altForceX = altForceX;
+    this.altForceY = altForceY;
+    this.shiftPeriod = shiftPeriod;
+    this.shiftPhase = shiftPhase;
     this.forceX = forceX;
     this.forceY = forceY;
     this.pulsing = pulsing;
@@ -288,6 +306,7 @@ export class WindZone {
     this.powerScale = 1;
     this.timer = 0;
     this.active = true;
+    this.isShifting = shiftPeriod > 0 && (altForceX !== null || altForceY !== null);
     this.streaks = Array.from({ length: Math.max(6, Math.floor((w * h) / 4800)) }, () => ({
       rx: Math.random(),
       ry: Math.random(),
@@ -297,8 +316,16 @@ export class WindZone {
 
   update(dt) {
     this.timer += dt;
-    this.forceX = this.baseForceX * this.powerScale;
-    this.forceY = this.baseForceY * Math.abs(this.powerScale);
+    let fx = this.baseForceX;
+    let fy = this.baseForceY;
+    if (this.isShifting) {
+      const wave = Math.sin(((this.timer + this.shiftPhase) / this.shiftPeriod) * Math.PI * 2);
+      const blend = clamp(0.5 + 0.72 * wave, 0, 1);
+      fx = lerp(this.baseForceX, this.altForceX ?? this.baseForceX, blend);
+      fy = lerp(this.baseForceY, this.altForceY ?? this.baseForceY, blend);
+    }
+    this.forceX = fx * this.powerScale;
+    this.forceY = fy * Math.abs(this.powerScale);
 
     if (Math.abs(this.powerScale) < 0.1) {
       this.active = false;
@@ -378,14 +405,23 @@ export class WindZone {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(angle);
-      ctx.strokeStyle = 'rgba(94, 234, 212, 0.55)';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = this.isShifting ? 'rgba(250, 204, 21, 0.82)' : 'rgba(94, 234, 212, 0.68)';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(-6, -8);
-      ctx.lineTo(4, 0);
-      ctx.lineTo(-6, 8);
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.moveTo(2, -7);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(2, 7);
       ctx.stroke();
       ctx.restore();
+
+      if (this.isShifting) {
+        ctx.font = '700 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('SHIFTING FLOW', cx, this.y + 18);
+      }
     }
     ctx.restore();
   }
@@ -803,18 +839,44 @@ export class CryoFacilityBackdrop {
     }
   }
 
-  draw(ctx, cameraX = 0) {
+  draw(ctx, cameraX = 0, theme = 'default') {
     const w = this.width;
     const h = this.height;
     const pulse = 0.68 + 0.32 * Math.sin(this.time * 2.0);
+    const isUnderground = theme === 'underground_tunnel';
 
-    // Deep cryogenic facility gradient
+    // Deep cryogenic facility or dark underground tunnel gradient
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#020914');
-    sky.addColorStop(0.5, '#07182b');
-    sky.addColorStop(1, '#0a2238');
+    if (isUnderground) {
+      sky.addColorStop(0, '#02060e');
+      sky.addColorStop(0.45, '#071322');
+      sky.addColorStop(1, '#091b2e');
+    } else {
+      sky.addColorStop(0, '#020914');
+      sky.addColorStop(0.5, '#07182b');
+      sky.addColorStop(1, '#0a2238');
+    }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
+
+    if (isUnderground) {
+      // Subterranean bedrock ceiling & arched tunnel ribs (0.18x parallax)
+      const archTile = 260;
+      const archShift = -(cameraX * 0.18) % archTile;
+      for (let x = archShift - archTile; x < w + archTile; x += archTile) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(30, 58, 95, 0.55)';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(x + archTile * 0.5, h * 0.68, archTile * 0.54, Math.PI * 1.06, Math.PI * 1.94);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.14 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // Layer 1: Frozen structural bulkhead walls (0.22x parallax)
     const wallTile = 320;
@@ -1716,6 +1778,7 @@ export class AnemometerTower {
     this.rotorConnected = false;
     this.valveConnected = false;
     this.valveOpenness = 0;
+    this.pathEfficiency = 1;
     this.spinAngle = 0;
     this.flowPhase = 0;
   }
@@ -1744,10 +1807,11 @@ export class AnemometerTower {
     return { key: 'blue', color: '#38bdf8', label: 'LOW WIND' };
   }
 
-  update(dt, rotor, valve = null) {
+  update(dt, rotor, valve = null, efficiency = 1.0) {
     this.rotorConnected = Boolean(rotor);
     this.valveConnected = Boolean(valve);
     this.valveOpenness = valve ? valve.openness : 1;
+    this.pathEfficiency = clamp(efficiency, 0.1, 1);
 
     if (rotor) {
       const res = calculateWindSystem({
@@ -1757,11 +1821,11 @@ export class AnemometerTower {
         valveOpening: this.valveOpenness,
         windResistance: rotor.windResistance,
       });
-      this.windPercent = res.windPercent;
-      this.windRatio = res.windRatio;
+      this.windRatio = clamp(res.windRatio * this.pathEfficiency, 0, 1);
+      this.windPercent = Math.round(res.windPercent * this.pathEfficiency);
       this.alignment = res.alignment;
-      rotor.currentWindRatio = res.windRatio;
-      rotor.currentWindPercent = res.windPercent;
+      rotor.currentWindRatio = this.windRatio;
+      rotor.currentWindPercent = this.windPercent;
     }
 
     // Smooth gauge animation interpolation
@@ -1917,7 +1981,13 @@ export class AnemometerTower {
     ctx.fillStyle = state.color;
     ctx.fillText(`${Math.round(this.displayPercent)}%`, cx, this.y - 4);
     ctx.font = '700 9px monospace';
-    ctx.fillText(state.label, cx, this.y - 15);
+    ctx.fillText(
+      this.pathEfficiency < 0.96
+        ? `${state.label} • ${Math.round(this.pathEfficiency * 100)}% EFF`
+        : state.label,
+      cx,
+      this.y - 15
+    );
 
     ctx.restore();
   }
@@ -2136,5 +2206,356 @@ export class CryoSwitch {
     }
 
     ctx.restore();
+  }
+}
+
+/**
+ * Underground rotating air vent manifold that spins turbine blades and sweeps directional airflow.
+ */
+export class RotatingAirVent {
+  constructor({
+    id,
+    label = 'VENT',
+    x,
+    y,
+    baseAngle = 0,
+    sweepDeg = 28,
+    sweepSpeed = 1.2,
+    phase = 0,
+    radius = 25,
+    rotorIndex = null,
+  }) {
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.baseAngle = baseAngle;
+    this.sweepDeg = sweepDeg;
+    this.sweepSpeed = sweepSpeed;
+    this.phase = phase;
+    this.radius = radius;
+    this.rotorIndex = rotorIndex;
+    this.timer = 0;
+    this.bladeAngle = 0;
+    this.currentAngle = baseAngle;
+  }
+
+  update(dt, rotor = null) {
+    this.timer += dt;
+    this.bladeAngle += 4.6 * dt;
+    this.currentAngle =
+      this.baseAngle + Math.sin(this.timer * this.sweepSpeed + this.phase) * this.sweepDeg;
+    if (rotor) {
+      rotor.windDirection = normalizeAngleDeg(this.currentAngle + 180);
+    }
+  }
+
+  draw(ctx) {
+    const rad = (this.currentAngle * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // Armored wall intake housing
+    ctx.fillStyle = '#091a2e';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Spinning turbo blades
+    ctx.save();
+    ctx.rotate(this.bladeAngle);
+    ctx.fillStyle = '#1e3a5f';
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI * 0.5);
+      ctx.fillRect(-3, -this.radius + 5, 6, this.radius - 7);
+    }
+    ctx.restore();
+
+    // Rotating louvre direction pointer + airflow chevron plume
+    ctx.rotate(rad);
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(this.radius + 22, 0);
+    ctx.moveTo(this.radius + 14, -6);
+    ctx.lineTo(this.radius + 22, 0);
+    ctx.lineTo(this.radius + 14, 6);
+    ctx.stroke();
+
+    const flowOffset = (this.timer * 42) % 24;
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(this.radius + 8 + flowOffset, -5);
+    ctx.lineTo(this.radius + 14 + flowOffset, 0);
+    ctx.lineTo(this.radius + 8 + flowOffset, 5);
+    ctx.stroke();
+
+    ctx.restore();
+
+    ctx.save();
+    ctx.font = '700 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText(
+      `${this.label} ${Math.round(normalizeAngleDeg(this.currentAngle))}°`,
+      this.x,
+      this.y - this.radius - 7
+    );
+    ctx.restore();
+  }
+}
+
+/**
+ * Moving armored wind barrier gate that carries the probe as a solid surface
+ * and throttles connected wind pathways while sweeping across their ducts.
+ */
+export class MovingWindBarrier {
+  constructor({
+    id,
+    label = 'BARRIER',
+    x,
+    y,
+    w = 24,
+    h = 74,
+    moveRangeX = 0,
+    moveRangeY = 48,
+    moveSpeed = 1.45,
+    movePhase = 0,
+  }) {
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.baseX = x;
+    this.baseY = y;
+    this.w = w;
+    this.h = h;
+    this.solid = true;
+    this.kind = 'barrier';
+    this.moveRangeX = moveRangeX;
+    this.moveRangeY = moveRangeY;
+    this.moveSpeed = moveSpeed;
+    this.moveTime = movePhase;
+    this.dx = 0;
+    this.dy = 0;
+    this.isBlockingDuct = false;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.moveTime += dt * this.moveSpeed;
+    this.x = this.baseX + Math.sin(this.moveTime) * this.moveRangeX;
+    this.y = this.baseY + Math.sin(this.moveTime) * this.moveRangeY;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+    this.isBlockingDuct = false;
+  }
+
+  blocksPath(points = []) {
+    if (points.length < 2) return false;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      for (let s = 0; s <= 10; s++) {
+        const t = s / 10;
+        const px = lerp(a.x, b.x, t);
+        const py = lerp(a.y, b.y, t);
+        if (
+          px >= this.x - 4 &&
+          px <= this.x + this.w + 4 &&
+          py >= this.y - 4 &&
+          py <= this.y + this.h + 4
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  draw(ctx) {
+    ctx.save();
+
+    // Piston track guide line
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(this.baseX - this.moveRangeX + this.w * 0.5, this.baseY - this.moveRangeY + this.h * 0.5);
+    ctx.lineTo(this.baseX + this.moveRangeX + this.w * 0.5, this.baseY + this.moveRangeY + this.h * 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Barrier housing
+    ctx.fillStyle = this.isBlockingDuct ? '#3b1523' : '#162c44';
+    ctx.strokeStyle = this.isBlockingDuct ? '#fbbf24' : '#fb7185';
+    ctx.lineWidth = 2;
+    ctx.fillRect(this.x, this.y, this.w, this.h);
+    ctx.strokeRect(this.x, this.y, this.w, this.h);
+
+    // Hazard chevron stripes inside barrier
+    ctx.strokeStyle = this.isBlockingDuct ? '#facc15' : 'rgba(251, 113, 133, 0.55)';
+    ctx.lineWidth = 2;
+    for (let sy = this.y + 10; sy < this.y + this.h - 6; sy += 14) {
+      ctx.beginPath();
+      ctx.moveTo(this.x + 3, sy);
+      ctx.lineTo(this.x + this.w - 3, sy - 6);
+      ctx.stroke();
+    }
+
+    ctx.font = '700 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.isBlockingDuct ? '#fde047' : '#fda4af';
+    ctx.fillText(this.isBlockingDuct ? 'DAMPING' : this.label, this.x + this.w * 0.5, this.y - 5);
+    ctx.restore();
+  }
+}
+
+/**
+ * Connected wind-path duct routing airflow from rotor & valves to a target AnemometerTower.
+ * Open incorrect bypass valves or intersecting moving wind barriers reduce efficiency.
+ */
+export class WindPathway {
+  constructor({
+    id,
+    label = 'DUCT',
+    points = [],
+    bleedPoints = [],
+    rotorIndex = 0,
+    feedValveIndex = 0,
+    bleedValveIndices = [],
+    towerIndex = 0,
+    barrierIndex = null,
+  }) {
+    this.id = id;
+    this.label = label;
+    this.points = points;
+    this.bleedPoints = bleedPoints;
+    this.rotorIndex = rotorIndex;
+    this.feedValveIndex = feedValveIndex;
+    this.bleedValveIndices = bleedValveIndices;
+    this.towerIndex = towerIndex;
+    this.barrierIndex = barrierIndex;
+
+    this.efficiency = 1.0;
+    this.leakOpenness = 0;
+    this.barrierBlocked = false;
+    this.flowPhase = 0;
+  }
+
+  evaluate(dt, { valves = [], barriers = [], towerWindRatio = 0.5 }) {
+    let leakSum = 0;
+    let leakCount = 0;
+    for (const bi of this.bleedValveIndices) {
+      const bv = valves[bi];
+      if (bv) {
+        leakSum += bv.openness;
+        leakCount += 1;
+      }
+    }
+    this.leakOpenness = leakCount > 0 ? clamp(leakSum / leakCount, 0, 1) : 0;
+
+    this.barrierBlocked = false;
+    if (this.barrierIndex !== null && barriers[this.barrierIndex]) {
+      const barrier = barriers[this.barrierIndex];
+      if (barrier.blocksPath(this.points)) {
+        this.barrierBlocked = true;
+        barrier.isBlockingDuct = true;
+      }
+    }
+
+    const leakPenalty = this.leakOpenness > 0.08 ? 0.42 * this.leakOpenness : 0;
+    const barrierFactor = this.barrierBlocked ? 0.86 : 1.0;
+    this.efficiency = clamp((1 - leakPenalty) * barrierFactor, 0.25, 1.0);
+    this.flowPhase = (this.flowPhase + (0.35 + towerWindRatio * 1.45) * dt) % 1;
+    return this.efficiency;
+  }
+
+  _drawDirectedPipe(ctx, pts, { color, active, speedPhase, warnText = '' }) {
+    if (pts.length < 2) return;
+    ctx.save();
+
+    // Outer casing
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(15, 35, 58, 0.9)';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+
+    // Inner glowing airway
+    ctx.strokeStyle = active ? `${color}88` : 'rgba(100, 116, 139, 0.32)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // Animated directional airflow chevrons along each segment
+    if (active) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+        const chevronCount = Math.max(1, Math.floor(segLen / 56));
+        for (let k = 0; k < chevronCount; k++) {
+          const t = (k / chevronCount + speedPhase) % 1;
+          const px = lerp(a.x, b.x, t);
+          const py = lerp(a.y, b.y, t);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(angle);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-4, -4);
+          ctx.lineTo(3, 0);
+          ctx.lineTo(-4, 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    if (warnText) {
+      const last = pts[pts.length - 1];
+      ctx.font = '700 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = active ? '#fbbf24' : '#5eead4';
+      ctx.fillText(warnText, last.x, last.y + 16);
+    }
+
+    ctx.restore();
+  }
+
+  draw(ctx, { towers = [], valves = [] } = {}) {
+    const tower = towers[this.towerIndex];
+    const feedValve = valves[this.feedValveIndex];
+    const mainActive = Boolean(feedValve && feedValve.openness > 0.15 && (!tower || tower.alignment > 0.2));
+    const mainColor = tower ? tower.getIndicatorState().color : '#38bdf8';
+
+    // Draw wrong-path bleed pipe branch (glows amber/red if draining efficiency)
+    if (this.bleedPoints.length >= 2) {
+      const leaking = this.leakOpenness > 0.08;
+      this._drawDirectedPipe(ctx, this.bleedPoints, {
+        color: '#f59e0b',
+        active: leaking,
+        speedPhase: this.flowPhase,
+        warnText: leaking ? `BYPASS LEAK (-${Math.round(this.leakOpenness * 42)}%)` : 'BYPASS SEALED',
+      });
+    }
+
+    // Draw primary connected pathway into the target tower
+    this._drawDirectedPipe(ctx, this.points, {
+      color: mainColor,
+      active: mainActive,
+      speedPhase: this.flowPhase,
+    });
   }
 }

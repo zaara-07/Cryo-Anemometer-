@@ -71,6 +71,8 @@ export function getArithmeticRule(ruleId) {
 export function calculateLevelScore({
   isTrainingRoom = false,
   isTutorialGrid = false,
+  hasEnergyLimit = false,
+  energyPercent = 100,
   moves = 0,
   wrongMoves = 0,
   collectedCores = 0,
@@ -81,6 +83,15 @@ export function calculateLevelScore({
   if (isTrainingRoom) {
     const score = Math.max(400, Math.round(1200 - Math.floor(timeSeconds * 4)));
     const stars = timeSeconds <= 45 ? 3 : timeSeconds <= 85 ? 2 : 1;
+    return { score, stars };
+  }
+
+  if (hasEnergyLimit) {
+    const score = Math.max(
+      450,
+      Math.round(750 + balancedTowers * 160 + energyPercent * 5 + lives * 90)
+    );
+    const stars = energyPercent >= 45 && lives >= 2 ? 3 : energyPercent >= 20 ? 2 : 1;
     return { score, stars };
   }
 

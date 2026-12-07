@@ -7,9 +7,12 @@ import {
   CupRotor,
   EMPPulse,
   FrostValve,
+  MovingWindBarrier,
   Platform,
+  RotatingAirVent,
   RotatingAnemometer,
   RuleCheckpoint,
+  WindPathway,
   WindZone,
 } from './obstacles.js';
 import { clamp, getArithmeticRule, lerp } from './physics.js';
@@ -140,71 +143,187 @@ export const LEVEL_DEFINITIONS = [
   },
   {
     name: 'The Frozen Wind Tunnel',
-    difficulty: 'Medium',
-    width: 2100,
+    difficulty: 'Medium-Hard',
+    environmentLabel: 'UNDERGROUND WIND TUNNEL',
+    backdropTheme: 'underground_tunnel',
+    hasSimultaneousObjective: true,
+    hasEnergyLimit: true,
+    energyMaxSeconds: 135,
+    width: 2120,
     height: 560,
-    spawn: { x: 55, y: 420 },
-    ambientWind: { x: 55, y: 0 },
-    initialRuleId: 'mult3',
-    requiredCores: 4,
-    checkpoints: [
-      { x: 810, y: 260, stage: 2, ruleId: 'even' },
-      { x: 1345, y: 250, stage: 3, ruleId: 'mult5' },
-    ],
+    spawn: { x: 52, y: 420 },
+    ambientWind: { x: 25, y: 0 },
+    initialRuleId: 'even',
+    requiredCores: 0,
+    checkpoints: [],
     platforms: [
-      { x: 0, y: 490, w: 260, h: 70, kind: 'solid' },
-      { x: 330, y: 430, w: 160, h: 22, kind: 'solid' },
-      { x: 560, y: 350, w: 150, h: 22, kind: 'crumble' },
-      { x: 780, y: 260, w: 180, h: 22, kind: 'ice' },
-      { x: 1060, y: 340, w: 170, h: 22, kind: 'solid' },
-      { x: 1320, y: 250, w: 170, h: 22, kind: 'ice' },
-      { x: 1570, y: 340, w: 150, h: 22, kind: 'crumble' },
-      { x: 1810, y: 380, w: 290, h: 180, kind: 'solid' },
+      { x: 0, y: 480, w: 420, h: 80, kind: 'solid' },
+      { x: 460, y: 410, w: 120, h: 20, kind: 'solid' },
+      { x: 640, y: 430, w: 460, h: 24, kind: 'ice' },
+      { x: 720, y: 295, w: 280, h: 20, kind: 'solid' },
+      { x: 1150, y: 365, w: 140, h: 22, kind: 'solid' },
+      { x: 1360, y: 400, w: 340, h: 24, kind: 'solid' },
+      { x: 1740, y: 320, w: 380, h: 240, kind: 'solid' },
     ],
     windZones: [
-      { x: 480, y: 150, w: 100, h: 350, forceX: 80, forceY: -1800, pulsing: true, period: 3.4, controlledBy: { type: 'rotor', index: 0 } },
-      { x: 980, y: 120, w: 110, h: 360, forceX: 210, forceY: -1550 },
-      { x: 1500, y: 140, w: 100, h: 340, forceX: 160, forceY: -1760, pulsing: true, period: 3.0, controlledBy: { type: 'valve', index: 0 } },
+      {
+        x: 430,
+        y: 175,
+        w: 175,
+        h: 295,
+        forceX: 190,
+        forceY: -1480,
+        altForceX: -165,
+        altForceY: -1480,
+        shiftPeriod: 4.8,
+        shiftPhase: 0,
+      },
+      {
+        x: 1120,
+        y: 155,
+        w: 210,
+        h: 270,
+        forceX: 230,
+        forceY: -1350,
+        altForceX: -190,
+        altForceY: -1580,
+        shiftPeriod: 5.2,
+        shiftPhase: 1.6,
+      },
+      {
+        x: 1685,
+        y: 145,
+        w: 110,
+        h: 240,
+        forceX: 185,
+        forceY: -1480,
+        altForceX: -120,
+        altForceY: -1620,
+        shiftPeriod: 4.4,
+        shiftPhase: 0.9,
+      },
+    ],
+    windVents: [
+      { id: 'rv1', label: 'VENT-1', x: 85, y: 385, baseAngle: 42, sweepDeg: 14, sweepSpeed: 1.15, phase: 0, rotorIndex: 0 },
+      { id: 'rv2', label: 'VENT-2', x: 735, y: 340, baseAngle: 45, sweepDeg: 14, sweepSpeed: 1.25, phase: 1.1, rotorIndex: 1 },
+      { id: 'rv3', label: 'VENT-3', x: 1430, y: 310, baseAngle: 42, sweepDeg: 14, sweepSpeed: 1.1, phase: 2.0, rotorIndex: 2 },
+      { id: 'rv4', label: 'VENT-4', x: 1760, y: 225, baseAngle: 48, sweepDeg: 14, sweepSpeed: 1.3, phase: 0.5, rotorIndex: 3 },
+    ],
+    windBarriers: [
+      { id: 'wb1', label: 'BARRIER-1', x: 612, y: 345, w: 22, h: 72, moveRangeX: 0, moveRangeY: 44, moveSpeed: 1.4, movePhase: 0 },
+      { id: 'wb2', label: 'BARRIER-2', x: 855, y: 218, w: 24, h: 72, moveRangeX: 90, moveRangeY: 0, moveSpeed: 1.35, movePhase: 1.2 },
+      { id: 'wb3', label: 'BARRIER-3', x: 1712, y: 265, w: 22, h: 74, moveRangeX: 0, moveRangeY: 48, moveSpeed: 1.5, movePhase: 2.3 },
+    ],
+    windPathways: [
+      {
+        id: 'wp1',
+        label: 'PATH-1',
+        points: [
+          { x: 145, y: 464 },
+          { x: 240, y: 470 },
+          { x: 359, y: 466 },
+        ],
+        bleedPoints: [
+          { x: 359, y: 466 },
+          { x: 525, y: 466 },
+          { x: 700, y: 420 },
+          { x: 700, y: 472 },
+        ],
+        rotorIndex: 0,
+        feedValveIndex: 0,
+        bleedValveIndices: [4],
+        towerIndex: 0,
+        barrierIndex: null,
+      },
+      {
+        id: 'wp2',
+        label: 'PATH-2',
+        points: [
+          { x: 359, y: 390 },
+          { x: 615, y: 365 },
+          { x: 800, y: 414 },
+          { x: 895, y: 420 },
+          { x: 1019, y: 416 },
+        ],
+        bleedPoints: [
+          { x: 800, y: 414 },
+          { x: 700, y: 420 },
+          { x: 700, y: 472 },
+        ],
+        rotorIndex: 1,
+        feedValveIndex: 1,
+        bleedValveIndices: [4],
+        towerIndex: 1,
+        barrierIndex: 0,
+      },
+      {
+        id: 'wp3',
+        label: 'PATH-3',
+        points: [
+          { x: 1495, y: 384 },
+          { x: 1575, y: 390 },
+          { x: 1664, y: 386 },
+        ],
+        bleedPoints: [
+          { x: 1495, y: 384 },
+          { x: 1410, y: 390 },
+          { x: 1410, y: 448 },
+        ],
+        rotorIndex: 2,
+        feedValveIndex: 2,
+        bleedValveIndices: [5],
+        towerIndex: 2,
+        barrierIndex: null,
+      },
+      {
+        id: 'wp4',
+        label: 'PATH-4',
+        points: [
+          { x: 1664, y: 312 },
+          { x: 1740, y: 312 },
+          { x: 1810, y: 304 },
+          { x: 1905, y: 310 },
+          { x: 2029, y: 306 },
+        ],
+        bleedPoints: [],
+        rotorIndex: 3,
+        feedValveIndex: 3,
+        bleedValveIndices: [5],
+        towerIndex: 3,
+        barrierIndex: 2,
+      },
     ],
     rotors: [
-      { id: 'r3a', label: 'ROTOR-1', x: 160, y: 456, rotorAngle: 100, windDirection: 20, windStrength: 1.16, windResistance: 0.15 },
-      { id: 'r3b', label: 'ROTOR-2', x: 1365, y: 216, rotorAngle: 240, windDirection: 315, windStrength: 1.14, windResistance: 0.15 },
+      { id: 'r3a', label: 'ROTOR-1', x: 145, y: 446, rotorAngle: 120, windDirection: 222, windStrength: 1.02, windResistance: 0.15 },
+      { id: 'r3b', label: 'ROTOR-2', x: 800, y: 396, rotorAngle: 105, windDirection: 225, windStrength: 1.02, windResistance: 0.15 },
+      { id: 'r3c', label: 'ROTOR-3', x: 1495, y: 366, rotorAngle: 20, windDirection: 222, windStrength: 1.02, windResistance: 0.15 },
+      { id: 'r3d', label: 'ROTOR-4', x: 1810, y: 286, rotorAngle: 55, windDirection: 228, windStrength: 1.02, windResistance: 0.15 },
     ],
     valves: [
-      { id: 'v3a', label: 'VALVE-1', x: 355, y: 408, openness: 0.85 },
-      { id: 'v3b', label: 'VALVE-2', x: 1445, y: 228, openness: 0.85 },
+      { id: 'v3a', label: 'VALVE-1', x: 240, y: 458, openness: 0.35 },
+      { id: 'v3b', label: 'VALVE-2', x: 895, y: 408, openness: 0.40 },
+      { id: 'v3c', label: 'VALVE-3', x: 1575, y: 378, openness: 0.38 },
+      { id: 'v3d', label: 'VALVE-4', x: 1905, y: 298, openness: 0.36 },
+      { id: 'v3b1', label: 'BYPASS-A', x: 700, y: 408, openness: 0.85 },
+      { id: 'v3b2', label: 'BYPASS-B', x: 1410, y: 378, openness: 0.85 },
     ],
     towers: [
-      { id: 't3a', label: 'TOWER-1', x: 210, y: 398, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 80 },
-      { id: 't3b', label: 'TOWER-2', x: 1855, y: 288, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
+      { id: 't3a', label: 'TOWER-1', x: 335, y: 388, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 84 },
+      { id: 't3b', label: 'TOWER-2', x: 995, y: 338, rotorIndex: 1, valveIndex: 1, targetMin: 58, targetMax: 84 },
+      { id: 't3c', label: 'TOWER-3', x: 1640, y: 308, rotorIndex: 2, valveIndex: 2, targetMin: 58, targetMax: 84 },
+      { id: 't3d', label: 'TOWER-4', x: 2005, y: 228, rotorIndex: 3, valveIndex: 3, targetMin: 58, targetMax: 84 },
     ],
-    switches: [
-      { id: 's3', label: 'EMP-OFF', x: 1085, y: 306, active: false, targetEmpIndex: 0 },
-    ],
+    switches: [],
     spikes: [
-      { x: 390, y: 410, w: 42, h: 20, orientation: 'up' },
-      { x: 1120, y: 320, w: 42, h: 20, orientation: 'up' },
+      { x: 1195, y: 345, w: 42, h: 20, orientation: 'up' },
     ],
     anemometers: [
-      { x: 720, y: 185, radius: 54, armCount: 3, angularSpeed: 2.2 },
-      { x: 1265, y: 190, radius: 56, armCount: 4, angularSpeed: -2.0 },
-      { x: 1745, y: 255, radius: 50, armCount: 3, angularSpeed: 2.5 },
+      { x: 525, y: 235, radius: 44, armCount: 3, angularSpeed: 2.1 },
+      { x: 1245, y: 215, radius: 46, armCount: 4, angularSpeed: -1.9 },
     ],
-    emps: [
-      { x: 1145, y: 290, maxRadius: 82, period: 3.4, phase: 0.4 },
-    ],
-    cores: [
-      { x: 410, y: 360, value: 6 },
-      { x: 470, y: 380, value: 8 },
-      { x: 635, y: 305, value: 9 },
-      { x: 870, y: 215, value: 12 },
-      { x: 1120, y: 295, value: 7 },
-      { x: 1210, y: 295, value: 14 },
-      { x: 1410, y: 200, value: 10 },
-      { x: 1610, y: 295, value: 12 },
-      { x: 1675, y: 295, value: 15 },
-    ],
-    goal: { x: 1960, y: 306 },
+    emps: [],
+    cores: [],
+    goal: null,
   },
   {
     name: 'EMP Storm Survival',
@@ -941,7 +1060,12 @@ export class Level {
     this.isTutorialGrid = false;
     this.isTrainingRoom = Boolean(def.isTrainingRoom);
     this.hasHoldObjective = Boolean(def.isTrainingRoom || def.hasHoldObjective);
+    this.hasSimultaneousObjective = Boolean(def.hasSimultaneousObjective);
+    this.hasEnergyLimit = Boolean(def.hasEnergyLimit);
+    this.energyMaxSeconds = def.energyMaxSeconds ?? 120;
+    this.energySeconds = this.energyMaxSeconds;
     this.environmentLabel = def.environmentLabel || (def.isTrainingRoom ? 'TRAINING ROOM' : 'CRYO FACILITY');
+    this.backdropTheme = def.backdropTheme || 'default';
     this.requiredHoldSeconds = def.requiredHoldSeconds ?? 3.0;
     this.stabilityTimer = 0;
     this.width = def.width;
@@ -951,6 +1075,9 @@ export class Level {
 
     this.platforms = def.platforms.map((p) => new Platform(p));
     this.windZones = def.windZones.map((w) => new WindZone(w));
+    this.windVents = (def.windVents || []).map((v) => new RotatingAirVent(v));
+    this.windBarriers = (def.windBarriers || []).map((b) => new MovingWindBarrier(b));
+    this.windPathways = (def.windPathways || []).map((wp) => new WindPathway(wp));
     this.spikes = def.spikes.map((s) => new CryoSpike(s));
     this.anemometers = def.anemometers.map((a) => new RotatingAnemometer(a));
     this.emps = (def.emps || []).map((e) => new EMPPulse(e));
@@ -1012,13 +1139,41 @@ export class Level {
     return Math.round(sum / this.towers.length);
   }
 
+  get collisionSolids() {
+    return this.windBarriers.length > 0
+      ? [...this.platforms, ...this.windBarriers]
+      : this.platforms;
+  }
+
+  get energyPercent() {
+    if (!this.hasEnergyLimit || this.energyMaxSeconds <= 0) return 100;
+    return Math.max(0, Math.min(100, Math.round((this.energySeconds / this.energyMaxSeconds) * 100)));
+  }
+
+  get isTowerOnlyLevel() {
+    return this.hasHoldObjective || this.hasSimultaneousObjective;
+  }
+
   get isBeaconUnlocked() {
-    if (this.hasHoldObjective) return false;
+    if (this.isTowerOnlyLevel) return false;
     return this.collectedCores >= this.totalCores && this.areTowersBalanced;
   }
 
   get isHoldComplete() {
     return this.hasHoldObjective && this.stabilityTimer >= this.requiredHoldSeconds;
+  }
+
+  get isSimultaneousComplete() {
+    return (
+      this.hasSimultaneousObjective &&
+      this.towers.length > 0 &&
+      this.areTowersBalanced &&
+      (!this.hasEnergyLimit || this.energySeconds > 0)
+    );
+  }
+
+  get isObjectiveComplete() {
+    return this.isHoldComplete || this.isSimultaneousComplete;
   }
 
   get isTrainingComplete() {
@@ -1057,12 +1212,36 @@ export class Level {
   }
 
   update(dt) {
+    if (this.hasEnergyLimit && this.energySeconds > 0) {
+      this.energySeconds = Math.max(0, this.energySeconds - dt);
+    }
+
+    for (const vent of this.windVents) {
+      const linkedRotor = vent.rotorIndex !== null ? this.rotors[vent.rotorIndex] || null : null;
+      vent.update(dt, linkedRotor);
+    }
+
+    for (const barrier of this.windBarriers) barrier.update(dt);
     for (const r of this.rotors) r.update(dt);
     for (const v of this.valves) v.update(dt);
-    for (const t of this.towers) {
+
+    const towerEfficiency = {};
+    for (const wp of this.windPathways) {
+      const tower = this.towers[wp.towerIndex];
+      const eff = wp.evaluate(dt, {
+        valves: this.valves,
+        barriers: this.windBarriers,
+        towerWindRatio: tower ? tower.windRatio : 0.5,
+      });
+      towerEfficiency[wp.towerIndex] = eff;
+    }
+
+    for (let i = 0; i < this.towers.length; i++) {
+      const t = this.towers[i];
       const rotor = this.rotors[t.rotorIndex] || null;
       const valve = t.valveIndex !== null ? this.valves[t.valveIndex] || null : null;
-      t.update(dt, rotor, valve);
+      const eff = towerEfficiency[i] ?? 1.0;
+      t.update(dt, rotor, valve, eff);
     }
 
     if (this.hasHoldObjective) {
@@ -1107,11 +1286,18 @@ export class Level {
   draw(ctx, interactionState = {}) {
     const { nearest = null, hovered = null, engaged = null } = interactionState;
     for (const wz of this.windZones) wz.draw(ctx);
-    for (const t of this.towers) {
-      const valve = t.valveIndex !== null ? this.valves[t.valveIndex] : null;
-      t.drawConduit(ctx, this.rotors[t.rotorIndex], valve);
+    for (const wp of this.windPathways) {
+      wp.draw(ctx, { towers: this.towers, valves: this.valves });
     }
+    if (this.windPathways.length === 0) {
+      for (const t of this.towers) {
+        const valve = t.valveIndex !== null ? this.valves[t.valveIndex] : null;
+        t.drawConduit(ctx, this.rotors[t.rotorIndex], valve);
+      }
+    }
+    for (const vent of this.windVents) vent.draw(ctx);
     for (const plat of this.platforms) plat.draw(ctx);
+    for (const barrier of this.windBarriers) barrier.draw(ctx);
     for (const cp of this.checkpoints) cp.draw(ctx);
     for (const t of this.towers) t.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);
@@ -1142,7 +1328,88 @@ export class Level {
       this._drawTrainingOverlay(ctx);
     } else if (this.hasHoldObjective) {
       this._drawVaultObjectiveOverlay(ctx);
+    } else if (this.hasSimultaneousObjective) {
+      this._drawTunnelObjectiveOverlay(ctx);
     }
+  }
+
+  _drawTunnelObjectiveOverlay(ctx) {
+    const energyRatio = this.energyMaxSeconds > 0 ? clamp(this.energySeconds / this.energyMaxSeconds, 0, 1) : 1;
+    const activeLeaks = this.valves.filter(
+      (v, idx) => v.openness > 0.12 && this.windPathways.some((wp) => wp.bleedValveIndices.includes(idx))
+    ).length;
+
+    ctx.save();
+
+    // Underground Wind Tunnel header & routing status (top-left)
+    ctx.fillStyle = 'rgba(6, 20, 36, 0.9)';
+    ctx.strokeStyle = activeLeaks > 0
+      ? '#f59e0b'
+      : this.areTowersBalanced
+        ? '#22c55e'
+        : 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(24, 18, 500, 74, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5eead4';
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${this.environmentLabel} • DIFFICULTY: MEDIUM-HARD`, 38, 36);
+
+    ctx.fillStyle = activeLeaks > 0 ? '#fde047' : '#e0f2fe';
+    ctx.font = '800 12px monospace';
+    ctx.fillText(
+      activeLeaks > 0
+        ? `EFFICIENCY LOSS: CLOSE ${activeLeaks} WRONG BYPASS VALVE(S) + ALIGN 1–4`
+        : 'ALL BYPASSES SEALED — ALIGN ROTORS 1–4 & OPEN VALVES 1–4',
+      38,
+      56
+    );
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 11px "Segoe UI", sans-serif';
+    ctx.fillText(
+      'Follow duct arrows. Match all 4 towers into GREEN simultaneously before energy hits 0%.',
+      38,
+      76
+    );
+
+    // Energy Meter & Simultaneous Tower Count (top-right)
+    const energyColor = energyRatio > 0.4 ? '#22c55e' : energyRatio > 0.2 ? '#facc15' : '#ef4444';
+    ctx.fillStyle = 'rgba(6, 20, 36, 0.9)';
+    ctx.strokeStyle = energyColor;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(546, 18, 390, 74, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px monospace';
+    ctx.fillText(`TOWERS BALANCED: ${this.balancedTowers}/${this.totalTowers}`, 562, 37);
+
+    ctx.fillStyle = energyColor;
+    ctx.font = '800 13px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`ENERGY: ${this.energyPercent}% (${Math.ceil(this.energySeconds)}s)`, 920, 37);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(562, 50, 358, 16, 8);
+    ctx.fill();
+
+    if (energyRatio > 0) {
+      ctx.fillStyle = energyColor;
+      ctx.beginPath();
+      ctx.roundRect(562, 50, Math.max(8, 358 * energyRatio), 16, 8);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   _drawVaultObjectiveOverlay(ctx) {

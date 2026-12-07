@@ -120,6 +120,16 @@ body {
   transition: width 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease;
 }
 
+.hud-energy-pill {
+  border-color: rgba(94, 234, 212, 0.45);
+}
+
+.energy-meter-fill {
+  width: 100%;
+  background: #22c55e;
+  transition: width 0.15s linear, background-color 0.22s ease;
+}
+
 .hud-rule-pill {
   border-color: rgba(250, 204, 21, 0.45);
   background: rgba(14, 28, 48, 0.92);

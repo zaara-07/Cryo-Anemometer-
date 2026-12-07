@@ -178,7 +178,8 @@ export class Player {
     this.localWindSpeed = (windMag + Math.abs(this.vx) * 0.45) / 85;
     this.spinnerAngle += (2.2 + this.localWindSpeed * 0.7) * dt;
 
-    physics.integrateAndCollide(this, dt, level.platforms, wind);
+    const solids = level.collisionSolids || level.platforms;
+    physics.integrateAndCollide(this, dt, solids, wind);
 
     // World horizontal bounds
     if (this.x < 0) {
