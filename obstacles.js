@@ -163,10 +163,15 @@ export class Platform extends Obstacle {
     this.crumbleTimer = 0;
     this.respawnTimer = 0;
     this.isCrumbling = false;
+    this.justCracked = false;
+    this.justShattered = false;
   }
 
   onStepped(dt) {
     if (this.kind === 'crumble' && this.solid) {
+      if (this.crumbleTimer === 0) {
+        this.justCracked = true;
+      }
       this.isCrumbling = true;
       this.warningActive = true;
       this.crumbleTimer += dt;
@@ -176,11 +181,14 @@ export class Platform extends Obstacle {
         this.warningActive = false;
         this.crumbleTimer = 0;
         this.respawnTimer = 2.6;
+        this.justShattered = true;
       }
     }
   }
 
   update(dt) {
+    this.justCracked = false;
+    this.justShattered = false;
     if (this.moveRangeX !== 0 || this.moveRangeY !== 0) {
       const prevX = this.x;
       const prevY = this.y;

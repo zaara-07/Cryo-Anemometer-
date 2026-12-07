@@ -766,6 +766,12 @@ export class UIManager {
     this.menuAudioStatus = document.getElementById('menu-audio-status');
     this.volumeSlider = document.getElementById('setting-volume');
     this.volumeVal = document.getElementById('setting-volume-val');
+    this.musicVolumeSlider = document.getElementById('setting-music-volume');
+    this.musicVolumeVal = document.getElementById('setting-music-volume-val');
+    this.sfxVolumeSlider = document.getElementById('setting-sfx-volume');
+    this.sfxVolumeVal = document.getElementById('setting-sfx-volume-val');
+    this.btnToggleMusic = document.getElementById('btn-toggle-music');
+    this.btnToggleSfx = document.getElementById('btn-toggle-sfx');
     this.btnSnow = document.getElementById('btn-setting-snow');
     this.btnShake = document.getElementById('btn-setting-shake');
     this.interactionBar = document.getElementById('interaction-bar');
@@ -814,6 +820,26 @@ export class UIManager {
       this.volumeVal.textContent = `${e.target.value}%`;
       this.handlers.onVolumeChange(val);
     });
+    if (this.musicVolumeSlider) {
+      this.musicVolumeSlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value) / 100;
+        if (this.musicVolumeVal) this.musicVolumeVal.textContent = `${e.target.value}%`;
+        this.handlers.onMusicVolumeChange(val);
+      });
+    }
+    if (this.sfxVolumeSlider) {
+      this.sfxVolumeSlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value) / 100;
+        if (this.sfxVolumeVal) this.sfxVolumeVal.textContent = `${e.target.value}%`;
+        this.handlers.onSfxVolumeChange(val);
+      });
+    }
+    if (this.btnToggleMusic) {
+      this.btnToggleMusic.addEventListener('click', () => this.handlers.onToggleMusicMute());
+    }
+    if (this.btnToggleSfx) {
+      this.btnToggleSfx.addEventListener('click', () => this.handlers.onToggleSfxMute());
+    }
     this.btnSnow.addEventListener('click', () => this.handlers.onToggleSnow());
     this.btnShake.addEventListener('click', () => this.handlers.onToggleShake());
 
@@ -960,10 +986,29 @@ export class UIManager {
     }
   }
 
-  setSettingsUI({ volume, snowMode, shakeEnabled }) {
+  setSettingsUI({
+    volume,
+    musicVolume = 0.55,
+    sfxVolume = 0.75,
+    musicMuted = false,
+    sfxMuted = false,
+    snowMode,
+    shakeEnabled,
+  }) {
     const pct = Math.round(volume * 100);
     this.volumeSlider.value = String(pct);
     this.volumeVal.textContent = `${pct}%`;
+
+    const musicPct = Math.round(musicVolume * 100);
+    if (this.musicVolumeSlider) this.musicVolumeSlider.value = String(musicPct);
+    if (this.musicVolumeVal) this.musicVolumeVal.textContent = `${musicPct}%`;
+    if (this.btnToggleMusic) this.btnToggleMusic.textContent = musicMuted ? 'Muted' : 'On';
+
+    const sfxPct = Math.round(sfxVolume * 100);
+    if (this.sfxVolumeSlider) this.sfxVolumeSlider.value = String(sfxPct);
+    if (this.sfxVolumeVal) this.sfxVolumeVal.textContent = `${sfxPct}%`;
+    if (this.btnToggleSfx) this.btnToggleSfx.textContent = sfxMuted ? 'Muted' : 'On';
+
     const snowLabel = snowMode === 'high' ? 'High' : snowMode === 'low' ? 'Low' : 'Off';
     this.btnSnow.textContent = snowLabel;
     this.btnShake.textContent = shakeEnabled ? 'On' : 'Off';

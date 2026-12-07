@@ -105,7 +105,11 @@ export class Game {
       onMainMenu: () => this.returnToMenu(),
       onTogglePause: () => this.togglePause(),
       onToggleMute: () => this.toggleMute(),
+      onToggleMusicMute: () => this.toggleMusicMute(),
+      onToggleSfxMute: () => this.toggleSfxMute(),
       onVolumeChange: (val) => this.audio.setVolume(val),
+      onMusicVolumeChange: (val) => this.audio.setMusicVolume(val),
+      onSfxVolumeChange: (val) => this.audio.setSfxVolume(val),
       onToggleSnow: () => this.cycleSnowMode(),
       onToggleShake: () => this.toggleShake(),
       onEquipmentHold: (key, isDown) => {
@@ -147,11 +151,7 @@ export class Game {
 
     this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
     this.ui.setMuted(this.audio.muted);
-    this.ui.setSettingsUI({
-      volume: this.audio.volume,
-      snowMode: this.settings.snowMode,
-      shakeEnabled: this.settings.shakeEnabled,
-    });
+    this._syncSettingsUI();
     this.ui.showScreen('start');
 
     this._lastTime = 0;
@@ -204,9 +204,13 @@ export class Game {
         const dy = world.y - this.dragLastWorld.y;
         const prevMetric = this._measureEquipmentMetric(this.dragTarget);
         if (this.dragTarget.kind === 'rotor') {
-          this.dragTarget.rotateBy(dx * 0.014);
+          if (Math.abs(dx) > 0.5 && this.dragTarget.rotateBy(dx * 0.014)) {
+            this.audio.playRotorRotate();
+          }
         } else if (this.dragTarget.kind === 'valve') {
-          this.dragTarget.adjust(-dy * 0.014);
+          if (Math.abs(dy) > 0.5 && this.dragTarget.adjust(-dy * 0.014)) {
+            this.audio.playValve(this.dragTarget.targetOpen);
+          }
         }
         this._trackAdjustmentQuality(this.dragTarget, prevMetric, 0.016);
         this.dragLastWorld = world;
@@ -261,13 +265,11 @@ export class Game {
           this._notifyControlShutdown(hit);
         } else if (hit.kind === 'rotor') {
           const clickSide = world.x < hit.x ? -0.25 : 0.25;
-          hit.rotateBy(clickSide);
-          this.audio.playClick();
+          if (hit.rotateBy(clickSide)) this.audio.playRotorRotate();
           this.dragTarget = hit;
           this.dragLastWorld = world;
         } else {
-          hit.toggle();
-          this.audio.playClick();
+          if (hit.toggle()) this.audio.playValve(hit.targetOpen);
           this.dragTarget = hit;
           this.dragLastWorld = world;
         }
@@ -531,7 +533,7 @@ export class Game {
       });
     } else if (core.wrongFlashTimer <= 0) {
       core.wrongFlashTimer = 0.6;
-      this.audio.playHit();
+      this.audio.playError();
       this.ruleFeedbackTimer = 1.6;
       this.ruleFeedbackText = `Tile ${core.value} skipped — ${this.level.activeRule.title}!`;
       this.particles.emit(core.x, core.y, 8, {
@@ -580,7 +582,7 @@ export class Game {
       }
       this._syncHUD();
     } else if (res.invalid) {
-      this.audio.playHit();
+      this.audio.playError();
     }
   }
 
@@ -657,6 +659,7 @@ export class Game {
 
     if (this.levelIndex + 1 >= LEVEL_DEFINITIONS.length) {
       this.state = 'victory';
+      this.audio.playVictoryFanfare();
       this.ui.showScreen('victory', {
         score,
         stars,
@@ -752,10 +755,36 @@ export class Game {
     this.ui.showScreen('playing', this._playingScreenData());
   }
 
+  _syncSettingsUI() {
+    this.ui.setSettingsUI({
+      volume: this.audio.volume,
+      musicVolume: this.audio.musicVolume,
+      sfxVolume: this.audio.sfxVolume,
+      musicMuted: this.audio.musicMuted,
+      sfxMuted: this.audio.sfxMuted,
+      snowMode: this.settings.snowMode,
+      shakeEnabled: this.settings.shakeEnabled,
+    });
+  }
+
   toggleMute() {
     const muted = this.audio.toggleMute();
     this.ui.setMuted(muted);
     if (!muted) this.audio.playClick();
+  }
+
+  toggleMusicMute() {
+    this.audio.unlock();
+    this.audio.toggleMusicMute();
+    this.audio.playClick();
+    this._syncSettingsUI();
+  }
+
+  toggleSfxMute() {
+    this.audio.unlock();
+    const sfxMuted = this.audio.toggleSfxMute();
+    if (!sfxMuted) this.audio.playClick();
+    this._syncSettingsUI();
   }
 
   cycleSnowMode() {
@@ -763,21 +792,13 @@ export class Game {
     const order = ['high', 'low', 'off'];
     const next = order[(order.indexOf(this.settings.snowMode) + 1) % order.length];
     this.settings.snowMode = next;
-    this.ui.setSettingsUI({
-      volume: this.audio.volume,
-      snowMode: this.settings.snowMode,
-      shakeEnabled: this.settings.shakeEnabled,
-    });
+    this._syncSettingsUI();
   }
 
   toggleShake() {
     this.audio.playClick();
     this.settings.shakeEnabled = !this.settings.shakeEnabled;
-    this.ui.setSettingsUI({
-      volume: this.audio.volume,
-      snowMode: this.settings.snowMode,
-      shakeEnabled: this.settings.shakeEnabled,
-    });
+    this._syncSettingsUI();
   }
 
   _handleDamage(respawnOnHit = false) {
@@ -989,16 +1010,22 @@ export class Game {
     if (rotorTarget) {
       const prevM = this._measureEquipmentMetric(rotorTarget);
       let moved = false;
-      if (this.equipmentInput.rotorLeft) { rotorTarget.rotateBy(-1.45 * dt); moved = true; }
-      if (this.equipmentInput.rotorRight) { rotorTarget.rotateBy(1.45 * dt); moved = true; }
-      if (moved) this._trackAdjustmentQuality(rotorTarget, prevM, dt);
+      if (this.equipmentInput.rotorLeft && rotorTarget.rotateBy(-1.45 * dt)) moved = true;
+      if (this.equipmentInput.rotorRight && rotorTarget.rotateBy(1.45 * dt)) moved = true;
+      if (moved) {
+        this.audio.playRotorRotate();
+        this._trackAdjustmentQuality(rotorTarget, prevM, dt);
+      }
     }
     if (valveTarget) {
       const prevM = this._measureEquipmentMetric(valveTarget);
       let moved = false;
-      if (this.equipmentInput.valveOpen) { valveTarget.adjust(1.15 * dt); moved = true; }
-      if (this.equipmentInput.valveClose) { valveTarget.adjust(-1.15 * dt); moved = true; }
-      if (moved) this._trackAdjustmentQuality(valveTarget, prevM, dt);
+      if (this.equipmentInput.valveOpen && valveTarget.adjust(1.15 * dt)) moved = true;
+      if (this.equipmentInput.valveClose && valveTarget.adjust(-1.15 * dt)) moved = true;
+      if (moved) {
+        this.audio.playValve(valveTarget.targetOpen);
+        this._trackAdjustmentQuality(valveTarget, prevM, dt);
+      }
     }
 
     // Keyboard controls when engaged or closing nearby valve with S/Down
@@ -1006,17 +1033,21 @@ export class Game {
       const prevM = this._measureEquipmentMetric(this.engagedEquipment);
       let moved = false;
       if (this.engagedEquipment.kind === 'rotor') {
-        if (this.input.left) { this.engagedEquipment.rotateBy(-1.45 * dt); moved = true; }
-        if (this.input.right) { this.engagedEquipment.rotateBy(1.45 * dt); moved = true; }
+        if (this.input.left && this.engagedEquipment.rotateBy(-1.45 * dt)) moved = true;
+        if (this.input.right && this.engagedEquipment.rotateBy(1.45 * dt)) moved = true;
+        if (moved) this.audio.playRotorRotate();
       } else if (this.engagedEquipment.kind === 'valve') {
-        if (this.input.up) { this.engagedEquipment.adjust(1.15 * dt); moved = true; }
-        if (this.input.down) { this.engagedEquipment.adjust(-1.15 * dt); moved = true; }
+        if (this.input.up && this.engagedEquipment.adjust(1.15 * dt)) moved = true;
+        if (this.input.down && this.engagedEquipment.adjust(-1.15 * dt)) moved = true;
+        if (moved) this.audio.playValve(this.engagedEquipment.targetOpen);
       }
       if (moved) this._trackAdjustmentQuality(this.engagedEquipment, prevM, dt);
     } else if (valveTarget && this.input.down) {
       const prevM = this._measureEquipmentMetric(valveTarget);
-      valveTarget.adjust(-1.15 * dt);
-      this._trackAdjustmentQuality(valveTarget, prevM, dt);
+      if (valveTarget.adjust(-1.15 * dt)) {
+        this.audio.playValve(valveTarget.targetOpen);
+        this._trackAdjustmentQuality(valveTarget, prevM, dt);
+      }
     }
 
     const displayTarget = this.engagedEquipment || this.nearestEquipment || this.selectedEquipment;
@@ -1184,6 +1215,11 @@ export class Game {
       ? { left: false, right: false, jump: false, dash: false, jumpPressed: false, dashPressed: false }
       : this.input;
     this.player.update(dt, playerInput, this.physics, this.level, this.particles, this.audio);
+    for (const plat of this.level.platforms) {
+      if (plat.justShattered || plat.justCracked) {
+        this.audio.playIceCrack(plat.justShattered);
+      }
+    }
     this.particles.update(dt);
 
     const playerCenterX = this.player.x + this.player.w * 0.5;
