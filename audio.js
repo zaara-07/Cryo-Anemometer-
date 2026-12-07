@@ -249,6 +249,21 @@ export class AudioManager {
     this._playNoiseBurst({ duration: 0.22, freq: 1350, gain: 0.22, filterType: 'bandpass' });
   }
 
+  playCoreActivation() {
+    this.unlock();
+    const chord = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((freq, idx) => {
+      this._playTone({
+        type: 'sine',
+        startFreq: freq * 0.96,
+        endFreq: freq,
+        duration: 0.55,
+        gain: 0.16,
+        delay: idx * 0.14,
+      });
+    });
+  }
+
   playLevelComplete() {
     this.unlock();
     const notes = [523.25, 659.25, 783.99, 1046.5];

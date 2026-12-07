@@ -996,14 +996,14 @@ export class UIManager {
     } else if (state === 'victory' || state === 'gameOver') {
       const won = state === 'victory';
       const energyEmpty = Boolean(data.energyDepleted);
-      this.endBadge.textContent = won ? 'CALIBRATION COMPLETE' : energyEmpty ? 'ENERGY DEPLETED' : 'SIGNAL LOST';
+      this.endBadge.textContent = won ? 'POWER CORE ONLINE' : energyEmpty ? 'ENERGY DEPLETED' : 'SIGNAL LOST';
       this.endTitle.textContent = won
-        ? 'All Cryo Stations Calibrated!'
+        ? 'CRYO FACILITY RESTORED!'
         : energyEmpty
           ? 'Tunnel Core Powered Down'
           : 'Probe Integrity Failed';
       this.endMessage.textContent = won
-        ? 'The glacial wind network is online and transmitting atmospheric telemetry.'
+        ? 'All six wind towers and the central cryogenic power core are stabilized. Facility power and lighting restored.'
         : energyEmpty
           ? 'The energy meter reached zero before all wind towers stabilized.'
           : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';

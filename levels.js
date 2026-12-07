@@ -1,6 +1,7 @@
 import {
   AnemometerTower,
   BeaconGoal,
+  CentralPowerCore,
   CryoCore,
   CryoSpike,
   CryoSwitch,
@@ -434,81 +435,190 @@ export const LEVEL_DEFINITIONS = [
   },
   {
     name: 'The Ultimate Cryo Core',
-    difficulty: 'Expert',
-    width: 2440,
-    height: 600,
-    spawn: { x: 55, y: 450 },
-    ambientWind: { x: 95, y: 0 },
+    difficulty: 'Very Hard',
+    environmentLabel: 'CENTRAL CRYOGENIC POWER CORE',
+    backdropTheme: 'power_core',
+    requiresCoreActivation: true,
+    width: 2920,
+    height: 580,
+    spawn: { x: 52, y: 440 },
+    ambientWind: { x: 45, y: 0 },
     initialRuleId: 'prime',
-    requiredCores: 4,
-    checkpoints: [
-      { x: 1010, y: 360, stage: 2, ruleId: 'mult3' },
-      { x: 1730, y: 310, stage: 3, ruleId: 'gt10' },
-    ],
+    requiredCores: 0,
+    checkpoints: [],
     platforms: [
-      { x: 0, y: 520, w: 240, h: 80, kind: 'solid' },
-      { x: 310, y: 450, w: 140, h: 22, kind: 'ice' },
-      { x: 530, y: 370, w: 130, h: 22, kind: 'crumble' },
-      { x: 740, y: 280, w: 160, h: 22, kind: 'ice' },
-      { x: 990, y: 360, w: 140, h: 22, kind: 'crumble' },
-      { x: 1220, y: 260, w: 170, h: 22, kind: 'solid' },
-      { x: 1480, y: 190, w: 150, h: 22, kind: 'crumble' },
-      { x: 1710, y: 310, w: 170, h: 22, kind: 'ice' },
-      { x: 1960, y: 400, w: 140, h: 22, kind: 'crumble' },
-      { x: 2180, y: 350, w: 260, h: 250, kind: 'solid' },
+      { x: 0, y: 500, w: 330, h: 80, kind: 'solid' },
+      { x: 380, y: 275, w: 300, h: 22, kind: 'solid' },
+      { x: 430, y: 445, w: 175, h: 22, kind: 'crumble', moveRangeX: 60, moveRangeY: 0, moveSpeed: 1.5, movePhase: 0 },
+      { x: 715, y: 415, w: 310, h: 24, kind: 'ice' },
+      { x: 1038, y: 365, w: 165, h: 22, kind: 'crumble', moveRangeX: 38, moveRangeY: 22, moveSpeed: 1.65, movePhase: 1.2 },
+      { x: 1220, y: 320, w: 310, h: 26, kind: 'solid' },
+      { x: 1555, y: 365, w: 175, h: 22, kind: 'crumble', moveRangeX: 46, moveRangeY: 0, moveSpeed: 1.7, movePhase: 2.1 },
+      { x: 1760, y: 405, w: 325, h: 24, kind: 'ice' },
+      { x: 2190, y: 350, w: 320, h: 24, kind: 'solid' },
+      { x: 2495, y: 315, w: 160, h: 22, kind: 'crumble', moveRangeX: 34, moveRangeY: 24, moveSpeed: 1.75, movePhase: 0.7 },
+      { x: 2600, y: 280, w: 320, h: 300, kind: 'solid' },
     ],
     windZones: [
-      { x: 445, y: 170, w: 100, h: 360, forceX: 120, forceY: -1820, pulsing: true, period: 2.9, controlledBy: { type: 'rotor', index: 0 } },
-      { x: 910, y: 150, w: 100, h: 360, forceX: -220, forceY: -1760, controlledBy: { type: 'valve', index: 0 } },
-      { x: 1395, y: 90, w: 105, h: 350, forceX: 160, forceY: -1880 },
-      { x: 1890, y: 140, w: 110, h: 380, forceX: 240, forceY: -1850, pulsing: true, period: 2.8 },
+      {
+        x: 330,
+        y: 180,
+        w: 95,
+        h: 315,
+        forceX: 165,
+        forceY: -1620,
+        altForceX: -140,
+        altForceY: -1750,
+        shiftPeriod: 3.8,
+        shiftPhase: 0,
+      },
+      {
+        x: 1525,
+        y: 165,
+        w: 110,
+        h: 320,
+        forceX: 240,
+        forceY: -1580,
+        altForceX: -220,
+        altForceY: -1720,
+        shiftPeriod: 3.5,
+        shiftPhase: 1.1,
+      },
+      {
+        x: 2085,
+        y: 175,
+        w: 100,
+        h: 300,
+        forceX: 210,
+        forceY: -1560,
+        altForceX: -195,
+        altForceY: -1650,
+        shiftPeriod: 3.6,
+        shiftPhase: 0.5,
+      },
+    ],
+    windPathways: [
+      {
+        id: 'wp5_1',
+        label: 'CORE-FEED-1',
+        points: [
+          { x: 125, y: 484 },
+          { x: 200, y: 490 },
+          { x: 286, y: 486 },
+          { x: 485, y: 380 },
+        ],
+        rotorIndex: 0,
+        feedValveIndex: 0,
+        towerIndex: 0,
+      },
+      {
+        id: 'wp5_2',
+        label: 'CORE-FEED-2',
+        points: [
+          { x: 475, y: 259 },
+          { x: 548, y: 265 },
+          { x: 632, y: 261 },
+        ],
+        rotorIndex: 1,
+        feedValveIndex: 1,
+        towerIndex: 1,
+      },
+      {
+        id: 'wp5_3',
+        label: 'CORE-FEED-3',
+        points: [
+          { x: 785, y: 399 },
+          { x: 865, y: 405 },
+          { x: 964, y: 401 },
+        ],
+        rotorIndex: 2,
+        feedValveIndex: 2,
+        towerIndex: 2,
+      },
+      {
+        id: 'wp5_4',
+        label: 'CORE-FEED-4',
+        points: [
+          { x: 1830, y: 389 },
+          { x: 1910, y: 395 },
+          { x: 1994, y: 391 },
+        ],
+        rotorIndex: 3,
+        feedValveIndex: 3,
+        towerIndex: 3,
+      },
+      {
+        id: 'wp5_5',
+        label: 'CORE-FEED-5',
+        points: [
+          { x: 2260, y: 334 },
+          { x: 2340, y: 340 },
+          { x: 2434, y: 336 },
+        ],
+        rotorIndex: 4,
+        feedValveIndex: 4,
+        towerIndex: 4,
+      },
+      {
+        id: 'wp5_6',
+        label: 'CORE-FEED-6',
+        points: [
+          { x: 2670, y: 264 },
+          { x: 2750, y: 270 },
+          { x: 2844, y: 266 },
+        ],
+        rotorIndex: 5,
+        feedValveIndex: 5,
+        towerIndex: 5,
+      },
     ],
     rotors: [
-      { id: 'r5a', label: 'ROTOR-1', x: 150, y: 486, rotorAngle: 80, windDirection: 350, windStrength: 1.2, windResistance: 0.18 },
-      { id: 'r5b', label: 'ROTOR-2', x: 770, y: 246, rotorAngle: 45, windDirection: 135, windStrength: 1.16, windResistance: 0.16 },
-      { id: 'r5c', label: 'ROTOR-3', x: 1345, y: 226, rotorAngle: 190, windDirection: 270, windStrength: 1.14, windResistance: 0.15 },
+      { id: 'r5a', label: 'ROTOR-1', x: 125, y: 466, rotorAngle: 95, windDirection: 215, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.35, windFluctuationPhase: 0, windStrengthFluctuation: 0.05 },
+      { id: 'r5b', label: 'ROTOR-2', x: 475, y: 241, rotorAngle: 20, windDirection: 150, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.4, windFluctuationPhase: 1.0, windStrengthFluctuation: 0.05 },
+      { id: 'r5c', label: 'ROTOR-3', x: 785, y: 381, rotorAngle: 260, windDirection: 45, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.3, windFluctuationPhase: 2.0, windStrengthFluctuation: 0.05 },
+      { id: 'r5d', label: 'ROTOR-4', x: 1830, y: 371, rotorAngle: 15, windDirection: 230, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.45, windFluctuationPhase: 0.6, windStrengthFluctuation: 0.05 },
+      { id: 'r5e', label: 'ROTOR-5', x: 2260, y: 316, rotorAngle: 145, windDirection: 315, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.35, windFluctuationPhase: 1.7, windStrengthFluctuation: 0.05 },
+      { id: 'r5f', label: 'ROTOR-6', x: 2670, y: 246, rotorAngle: 35, windDirection: 180, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.5, windFluctuationPhase: 2.5, windStrengthFluctuation: 0.05 },
     ],
     valves: [
-      { id: 'v5a', label: 'VALVE-1', x: 335, y: 428, openness: 0.85 },
-      { id: 'v5b', label: 'VALVE-2', x: 855, y: 258, openness: 0.85 },
-      { id: 'v5c', label: 'VALVE-3', x: 1845, y: 288, openness: 0.85 },
+      { id: 'v5a', label: 'ADV-1', x: 200, y: 478, openness: 0.36, advanced: true },
+      { id: 'v5b', label: 'ADV-2', x: 548, y: 253, openness: 0.96, advanced: true },
+      { id: 'v5c', label: 'ADV-3', x: 865, y: 393, openness: 0.34, advanced: true },
+      { id: 'v5d', label: 'ADV-4', x: 1910, y: 383, openness: 0.97, advanced: true },
+      { id: 'v5e', label: 'ADV-5', x: 2340, y: 328, openness: 0.38, advanced: true },
+      { id: 'v5f', label: 'ADV-6', x: 2750, y: 258, openness: 0.95, advanced: true },
     ],
     towers: [
-      { id: 't5a', label: 'TOWER-1', x: 194, y: 428, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 82 },
-      { id: 't5b', label: 'TOWER-2', x: 1735, y: 218, rotorIndex: 1, valveIndex: 1, targetMin: 55, targetMax: 80 },
-      { id: 't5c', label: 'TOWER-3', x: 2205, y: 258, rotorIndex: 2, valveIndex: 2, targetMin: 60, targetMax: 84 },
+      { id: 't5a', label: 'TOWER-1', x: 262, y: 408, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 84 },
+      { id: 't5b', label: 'TOWER-2', x: 608, y: 183, rotorIndex: 1, valveIndex: 1, targetMin: 58, targetMax: 84 },
+      { id: 't5c', label: 'TOWER-3', x: 940, y: 323, rotorIndex: 2, valveIndex: 2, targetMin: 58, targetMax: 84 },
+      { id: 't5d', label: 'TOWER-4', x: 1970, y: 313, rotorIndex: 3, valveIndex: 3, targetMin: 58, targetMax: 84 },
+      { id: 't5e', label: 'TOWER-5', x: 2410, y: 258, rotorIndex: 4, valveIndex: 4, targetMin: 58, targetMax: 84 },
+      { id: 't5f', label: 'TOWER-6', x: 2820, y: 188, rotorIndex: 5, valveIndex: 5, targetMin: 58, targetMax: 84 },
     ],
+    centralCore: { id: 'core-main', label: 'CRYO CORE', x: 1335, y: 205 },
     switches: [
-      { id: 's5', label: 'EMP-OFF', x: 1245, y: 226, active: false, targetEmpIndex: 0 },
+      { id: 's5a', label: 'SHIELD-1', x: 405, y: 241, active: false, targetEmpIndex: 0 },
+      { id: 's5b', label: 'CORE-SHIELD', x: 1255, y: 286, active: false, targetEmpIndex: 1 },
+      { id: 's5c', label: 'SHIELD-3', x: 2035, y: 371, active: false, targetEmpIndex: 2 },
     ],
     spikes: [
-      { x: 360, y: 430, w: 42, h: 20, orientation: 'up' },
-      { x: 800, y: 260, w: 42, h: 20, orientation: 'up' },
-      { x: 1285, y: 240, w: 42, h: 20, orientation: 'up' },
-      { x: 1775, y: 290, w: 42, h: 20, orientation: 'up' },
+      { x: 740, y: 395, w: 36, h: 20, orientation: 'up' },
+      { x: 2210, y: 330, w: 36, h: 20, orientation: 'up' },
     ],
     anemometers: [
-      { x: 680, y: 210, radius: 52, armCount: 4, angularSpeed: 2.5 },
-      { x: 1160, y: 195, radius: 56, armCount: 4, angularSpeed: -2.6 },
-      { x: 1645, y: 240, radius: 56, armCount: 4, angularSpeed: 2.8 },
-      { x: 2110, y: 260, radius: 50, armCount: 3, angularSpeed: -2.9 },
+      { x: 685, y: 215, radius: 46, armCount: 4, angularSpeed: 2.5 },
+      { x: 1175, y: 185, radius: 48, armCount: 4, angularSpeed: -2.6 },
+      { x: 1685, y: 225, radius: 48, armCount: 4, angularSpeed: 2.8 },
+      { x: 2555, y: 190, radius: 44, armCount: 3, angularSpeed: -2.8 },
     ],
     emps: [
-      { x: 1305, y: 220, maxRadius: 88, period: 3.0, phase: 0.7 },
-      { x: 1795, y: 265, maxRadius: 88, period: 2.9, phase: 1.5 },
+      { x: 560, y: 215, maxRadius: 118, period: 4.4, minPeriod: 2.6, periodStep: 0.45, phase: 0.8, warningDuration: 0.95 },
+      { x: 1375, y: 195, maxRadius: 132, period: 4.6, minPeriod: 2.8, periodStep: 0.45, phase: 2.1, warningDuration: 0.95 },
+      { x: 2040, y: 310, maxRadius: 122, period: 4.2, minPeriod: 2.6, periodStep: 0.45, phase: 0.2, warningDuration: 0.95 },
     ],
-    cores: [
-      { x: 380, y: 380, value: 5 },
-      { x: 595, y: 325, value: 9 },
-      { x: 820, y: 210, value: 11 },
-      { x: 1295, y: 190, value: 12 },
-      { x: 1555, y: 145, value: 14 },
-      { x: 1605, y: 145, value: 18 },
-      { x: 1810, y: 265, value: 15 },
-      { x: 2015, y: 350, value: 8 },
-      { x: 2070, y: 350, value: 21 },
-    ],
-    goal: { x: 2300, y: 276 },
+    cores: [],
+    goal: null,
   },
 ];
 
@@ -1094,6 +1204,10 @@ export class Level {
     this.isTrainingRoom = Boolean(def.isTrainingRoom);
     this.hasHoldObjective = Boolean(def.isTrainingRoom || def.hasHoldObjective);
     this.hasSimultaneousObjective = Boolean(def.hasSimultaneousObjective);
+    this.requiresCoreActivation = Boolean(def.requiresCoreActivation);
+    this.coreSequenceActive = false;
+    this.coreSequenceTimer = 0;
+    this.coreSequenceDuration = 3.6;
     this.hasEnergyLimit = Boolean(def.hasEnergyLimit);
     this.energyMaxSeconds = def.energyMaxSeconds ?? 120;
     this.energySeconds = this.energyMaxSeconds;
@@ -1117,6 +1231,7 @@ export class Level {
     this.rotors = (def.rotors || []).map((r) => new CupRotor(r));
     this.valves = (def.valves || []).map((v) => new FrostValve(v));
     this.towers = (def.towers || []).map((t) => new AnemometerTower(t));
+    this.centralCore = def.centralCore ? new CentralPowerCore(def.centralCore) : null;
     this.switches = (def.switches || []).map((s) => new CryoSwitch(s));
     this.checkpoints = (def.checkpoints || []).map((cp) => new RuleCheckpoint(cp));
     this.cores = def.cores.map((c) => new CryoCore(c));
@@ -1143,7 +1258,12 @@ export class Level {
   }
 
   get interactables() {
-    return [...this.rotors, ...this.valves, ...this.switches];
+    return [
+      ...this.rotors,
+      ...this.valves,
+      ...this.switches,
+      ...(this.centralCore ? [this.centralCore] : []),
+    ];
   }
 
   get collectedCores() {
@@ -1183,8 +1303,13 @@ export class Level {
     return Math.max(0, Math.min(100, Math.round((this.energySeconds / this.energyMaxSeconds) * 100)));
   }
 
+  get coreSequenceProgress() {
+    if (!this.coreSequenceActive || this.coreSequenceDuration <= 0) return 0;
+    return clamp(this.coreSequenceTimer / this.coreSequenceDuration, 0, 1);
+  }
+
   get isTowerOnlyLevel() {
-    return this.hasHoldObjective || this.hasSimultaneousObjective;
+    return this.hasHoldObjective || this.hasSimultaneousObjective || this.requiresCoreActivation;
   }
 
   get isBeaconUnlocked() {
@@ -1205,8 +1330,16 @@ export class Level {
     );
   }
 
+  get isCoreActivationComplete() {
+    return (
+      this.requiresCoreActivation &&
+      Boolean(this.centralCore?.activated) &&
+      this.coreSequenceTimer >= this.coreSequenceDuration
+    );
+  }
+
   get isObjectiveComplete() {
-    return this.isHoldComplete || this.isSimultaneousComplete;
+    return this.isHoldComplete || this.isSimultaneousComplete || this.isCoreActivationComplete;
   }
 
   get isTrainingComplete() {
@@ -1288,8 +1421,16 @@ export class Level {
     for (const s of this.switches) {
       s.update(dt);
       if (s.targetEmpIndex !== null && this.emps[s.targetEmpIndex]) {
-        this.emps[s.targetEmpIndex].disabled = s.active;
+        this.emps[s.targetEmpIndex].disabled = s.active || this.coreSequenceActive;
       }
+    }
+
+    if (this.centralCore) {
+      if (this.coreSequenceActive) {
+        this.coreSequenceTimer = Math.min(this.coreSequenceDuration, this.coreSequenceTimer + dt);
+        this.centralCore.activationProgress = this.coreSequenceProgress;
+      }
+      this.centralCore.update(dt, this.areTowersBalanced);
     }
 
     for (const wz of this.windZones) {
@@ -1319,6 +1460,9 @@ export class Level {
   draw(ctx, interactionState = {}) {
     const { nearest = null, hovered = null, engaged = null } = interactionState;
     for (const wz of this.windZones) wz.draw(ctx);
+    if (this.centralCore) {
+      this.centralCore.drawConduits(ctx, this.towers);
+    }
     for (const wp of this.windPathways) {
       wp.draw(ctx, { towers: this.towers, valves: this.valves });
     }
@@ -1335,11 +1479,20 @@ export class Level {
     for (const t of this.towers) t.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);
     for (const item of this.interactables) {
-      item.draw(ctx, {
-        isNear: item === nearest,
-        isHovered: item === hovered,
-        isEngaged: item === engaged,
-      });
+      if (item === this.centralCore) {
+        item.draw(ctx, {
+          isNear: item === nearest,
+          isHovered: item === hovered,
+          balancedTowers: this.balancedTowers,
+          totalTowers: this.totalTowers,
+        });
+      } else {
+        item.draw(ctx, {
+          isNear: item === nearest,
+          isHovered: item === hovered,
+          isEngaged: item === engaged,
+        });
+      }
     }
     for (const anem of this.anemometers) anem.draw(ctx);
     for (const emp of this.emps) emp.draw(ctx);
@@ -1359,6 +1512,8 @@ export class Level {
   drawScreenOverlay(ctx) {
     if (this.isTrainingRoom) {
       this._drawTrainingOverlay(ctx);
+    } else if (this.requiresCoreActivation) {
+      this._drawPowerCoreOverlay(ctx);
     } else if (this.backdropTheme === 'high_security') {
       this._drawHighSecurityOverlay(ctx);
     } else if (this.hasHoldObjective) {
@@ -1366,6 +1521,117 @@ export class Level {
     } else if (this.hasSimultaneousObjective) {
       this._drawTunnelObjectiveOverlay(ctx);
     }
+  }
+
+  _drawPowerCoreOverlay(ctx) {
+    const p = this.coreSequenceProgress;
+    ctx.save();
+
+    if (this.coreSequenceActive) {
+      // Bright lighting wash as facility power & lights come online
+      const flashAlpha = p < 0.25 ? p * 1.4 : 0.28 + 0.14 * Math.sin(p * 12);
+      ctx.fillStyle = `rgba(224, 252, 255, ${Math.min(0.45, flashAlpha)})`;
+      ctx.fillRect(0, 0, 960, 540);
+
+      // Center Restoration Headline Banner
+      if (p >= 0.35) {
+        const bannerAlpha = clamp((p - 0.35) / 0.25, 0, 1);
+        ctx.globalAlpha = bannerAlpha;
+        ctx.fillStyle = 'rgba(4, 22, 42, 0.9)';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(195, 200, 570, 112, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#5eead4';
+        ctx.font = '700 12px monospace';
+        ctx.fillText('CENTRAL CRYOGENIC POWER CORE ONLINE', 480, 228);
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 30px "Segoe UI", sans-serif';
+        ctx.fillText('CRYO FACILITY RESTORED!', 480, 268);
+
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = '600 13px "Segoe UI", sans-serif';
+        ctx.fillText('All 6 wind towers synchronized • Facility lighting operational', 480, 294);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+      return;
+    }
+
+    // Power Core Chamber HUD Header & 6-Tower Balance Tracker
+    ctx.fillStyle = 'rgba(6, 18, 36, 0.92)';
+    ctx.strokeStyle = this.areTowersBalanced ? '#22c55e' : 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(24, 18, 520, 74, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${this.environmentLabel} • DIFFICULTY: VERY HARD`, 38, 36);
+
+    ctx.fillStyle = this.areTowersBalanced ? '#4ade80' : '#e0f2fe';
+    ctx.font = '800 12px monospace';
+    ctx.fillText(
+      this.areTowersBalanced
+        ? 'ALL 6 TOWERS BALANCED — ACTIVATE THE CENTRAL CRYO CORE!'
+        : `BALANCE ALL 6 TOWERS (${this.balancedTowers}/${this.totalTowers}) • DIAL ADV VALVES ~72%`,
+      38,
+      56
+    );
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 11px "Segoe UI", sans-serif';
+    ctx.fillText(
+      'Watch strong wind fluctuations & fast EMPs. Opening ADV valves to 100% triggers RED gale!',
+      38,
+      76
+    );
+
+    // Tower Sync Pill Top-Right
+    ctx.fillStyle = 'rgba(6, 18, 36, 0.92)';
+    ctx.strokeStyle = this.areTowersBalanced ? '#fde047' : 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(566, 18, 370, 74, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px monospace';
+    ctx.fillText('CENTRAL CORE SYNC:', 582, 38);
+
+    ctx.fillStyle = this.areTowersBalanced ? '#4ade80' : '#38bdf8';
+    ctx.font = '800 13px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${this.balancedTowers} / ${this.totalTowers} GREEN`, 920, 38);
+    ctx.textAlign = 'left';
+
+    for (let i = 0; i < this.totalTowers; i++) {
+      const tower = this.towers[i];
+      const cellW = 50;
+      const cx = 582 + i * 58;
+      const st = tower ? tower.getIndicatorState() : { color: '#475569' };
+      ctx.fillStyle = st.color;
+      ctx.beginPath();
+      ctx.roundRect(cx, 50, cellW, 24, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#040c17';
+      ctx.font = '800 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`T${i + 1}`, cx + cellW * 0.5, 66);
+    }
+
+    ctx.restore();
   }
 
   _drawHighSecurityOverlay(ctx) {

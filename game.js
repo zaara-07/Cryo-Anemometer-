@@ -235,7 +235,9 @@ export class Game {
       }
 
       this.selectedEquipment = hit;
-      if (hit.kind === 'switch') {
+      if (hit.kind === 'powerCore') {
+        this._activateCentralCore(hit);
+      } else if (hit.kind === 'switch') {
         this._toggleSwitch(hit);
       } else if (hit.kind === 'rotor' || hit.kind === 'valve') {
         if (hit.isShutdown()) {
@@ -560,6 +562,7 @@ export class Game {
     const { score, stars } = calculateLevelScore({
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
+      requiresCoreActivation: Boolean(this.level.requiresCoreActivation),
       hasEnergyLimit: Boolean(this.level.hasEnergyLimit),
       energyPercent: this.level.energyPercent,
       moves: this.level.moves || 0,
@@ -712,6 +715,44 @@ export class Game {
     }
   }
 
+  _activateCentralCore(core) {
+    if (!this.level.areTowersBalanced) {
+      this.audio.playLocked();
+      this.ruleFeedbackTimer = 2.0;
+      this.ruleFeedbackText = `BALANCE ALL ${this.level.totalTowers} TOWERS BEFORE ACTIVATING CORE (${this.level.balancedTowers}/${this.level.totalTowers})`;
+      return false;
+    }
+    if (this.level.coreSequenceActive) return true;
+
+    core.activate();
+    this.level.coreSequenceActive = true;
+    this.level.coreSequenceTimer = 0;
+    this.engagedEquipment = null;
+    this._clearInputs();
+    this.audio.playCoreActivation();
+    this.audio.updateWindIntensity(0, false);
+
+    const cx = core.x + core.w * 0.5;
+    const cy = core.y + 44;
+    this.particles.emit(cx, cy, 42, {
+      color: '#fde047',
+      speedMin: 80,
+      speedMax: 260,
+      lifeMin: 0.5,
+      lifeMax: 1.4,
+      gravity: 20,
+    });
+    for (const t of this.level.towers) {
+      this.particles.emit(t.x + t.w * 0.5, t.y + 20, 18, {
+        color: '#5eead4',
+        speedMin: 60,
+        speedMax: 190,
+        gravity: 30,
+      });
+    }
+    return true;
+  }
+
   _notifyControlShutdown(ctrl) {
     this.audio.playLocked();
     this.ruleFeedbackTimer = 1.6;
@@ -759,6 +800,10 @@ export class Game {
     if (!target) return false;
 
     this.selectedEquipment = target;
+    if (target.kind === 'powerCore') {
+      this._activateCentralCore(target);
+      return true;
+    }
     if (target.kind === 'switch') {
       this._toggleSwitch(target);
       return true;
@@ -869,64 +914,6 @@ export class Game {
       this.ui.updateRuleBannerProgress(this.ruleTransitionTimer / this.ruleTransitionDuration);
       if (this.level.isTutorialGrid) {
         this.level.update(dt);
-
-    // Handle EMP pre-pulse warnings, discharges, and temporary lockout of the most recently used switch
-    for (const emp of this.level.emps) {
-      if (emp.justWarned) {
-        this.audio.playEmpWarning();
-        if (this.ruleFeedbackTimer <= 0.4) {
-          this.ruleFeedbackTimer = 1.1;
-          this.ruleFeedbackText = 'EMP WARNING: PULSE CHARGING!';
-        }
-      }
-      if (emp.justDischarged) {
-        this.audio.playEmpDischarge();
-        this.particles.emit(emp.x, emp.y, emp.shutdownDuration > 0 ? 24 : 16, {
-          color: '#f472b6',
-          speedMin: 70,
-          speedMax: 210,
-          gravity: 0,
-        });
-
-        let feedbackParts = [];
-        if (this.lastUsedSwitch) {
-          const lockDur = emp.shutdownDuration > 0 ? 4.5 : 4.0;
-          this.lastUsedSwitch.lockOut(lockDur);
-          this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
-            color: '#fb7185',
-            speedMin: 50,
-            speedMax: 150,
-          });
-          feedbackParts.push(`${this.lastUsedSwitch.label} LOCKED ${lockDur.toFixed(1)}s`);
-        }
-
-        if (emp.shutdownDuration > 0) {
-          const shutdownLabels = [];
-          for (const ctrl of [...this.level.rotors, ...this.level.valves]) {
-            if (Math.hypot(ctrl.x - emp.x, ctrl.y - emp.y) <= emp.shutdownRadius) {
-              ctrl.triggerShutdown(emp.shutdownDuration);
-              if (this.engagedEquipment === ctrl) {
-                this.engagedEquipment = null;
-              }
-              shutdownLabels.push(ctrl.label);
-              this.particles.emit(ctrl.x, ctrl.y, 10, {
-                color: '#fb7185',
-                speedMin: 40,
-                speedMax: 130,
-              });
-            }
-          }
-          if (shutdownLabels.length > 0) {
-            feedbackParts.push(`SHUTDOWN: ${shutdownLabels.join(', ')}`);
-          }
-        }
-
-        if (feedbackParts.length > 0) {
-          this.ruleFeedbackTimer = 2.4;
-          this.ruleFeedbackText = `EMP SURGE — ${feedbackParts.join(' • ')}`;
-        }
-      }
-    }
       } else {
         for (const cp of this.level.checkpoints) cp.update(dt);
         for (const core of this.level.cores) core.update(dt);
@@ -944,69 +931,32 @@ export class Game {
       this.levelTime += dt;
       this.facilityBackdrop.update(dt);
       this.level.update(dt);
-
-    // Handle EMP pre-pulse warnings, discharges, and temporary lockout of the most recently used switch
-    for (const emp of this.level.emps) {
-      if (emp.justWarned) {
-        this.audio.playEmpWarning();
-        if (this.ruleFeedbackTimer <= 0.4) {
-          this.ruleFeedbackTimer = 1.1;
-          this.ruleFeedbackText = 'EMP WARNING: PULSE CHARGING!';
-        }
-      }
-      if (emp.justDischarged) {
-        this.audio.playEmpDischarge();
-        this.particles.emit(emp.x, emp.y, emp.shutdownDuration > 0 ? 24 : 16, {
-          color: '#f472b6',
-          speedMin: 70,
-          speedMax: 210,
-          gravity: 0,
-        });
-
-        let feedbackParts = [];
-        if (this.lastUsedSwitch) {
-          const lockDur = emp.shutdownDuration > 0 ? 4.5 : 4.0;
-          this.lastUsedSwitch.lockOut(lockDur);
-          this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
-            color: '#fb7185',
-            speedMin: 50,
-            speedMax: 150,
-          });
-          feedbackParts.push(`${this.lastUsedSwitch.label} LOCKED ${lockDur.toFixed(1)}s`);
-        }
-
-        if (emp.shutdownDuration > 0) {
-          const shutdownLabels = [];
-          for (const ctrl of [...this.level.rotors, ...this.level.valves]) {
-            if (Math.hypot(ctrl.x - emp.x, ctrl.y - emp.y) <= emp.shutdownRadius) {
-              ctrl.triggerShutdown(emp.shutdownDuration);
-              if (this.engagedEquipment === ctrl) {
-                this.engagedEquipment = null;
-              }
-              shutdownLabels.push(ctrl.label);
-              this.particles.emit(ctrl.x, ctrl.y, 10, {
-                color: '#fb7185',
-                speedMin: 40,
-                speedMax: 130,
-              });
-            }
-          }
-          if (shutdownLabels.length > 0) {
-            feedbackParts.push(`SHUTDOWN: ${shutdownLabels.join(', ')}`);
-          }
-        }
-
-        if (feedbackParts.length > 0) {
-          this.ruleFeedbackTimer = 2.4;
-          this.ruleFeedbackText = `EMP SURGE — ${feedbackParts.join(' • ')}`;
-        }
-      }
-    }
       this.particles.update(dt);
       this._syncHUD();
 
       if (this.gridSuccessPending && this.level.successTimer <= 0) {
         this.gridSuccessPending = false;
+        this._completeCurrentLevel();
+      }
+      return;
+    }
+
+    if (this.level.coreSequenceActive) {
+      this.facilityBackdrop.update(dt);
+      this.level.update(dt);
+      this.particles.update(dt);
+      if (this.level.centralCore) {
+        const targetCamX = clamp(
+          this.level.centralCore.x + this.level.centralCore.w * 0.5 - LOGICAL_WIDTH * 0.5,
+          0,
+          Math.max(0, this.level.width - LOGICAL_WIDTH)
+        );
+        this.camera.x = lerp(this.camera.x, targetCamX, clamp(5 * dt, 0, 1));
+        this.camera.y = lerp(this.camera.y, 0, clamp(5 * dt, 0, 1));
+      }
+      this._syncHUD();
+      if (this.level.isObjectiveComplete) {
+        this.audio.playLevelComplete();
         this._completeCurrentLevel();
       }
       return;
@@ -1265,8 +1215,9 @@ export class Game {
       return;
     }
 
-    // Parallax cryogenic storage facility or underground tunnel interior
-    this.facilityBackdrop.draw(ctx, this.camera.x, this.level.backdropTheme);
+    // Parallax cryogenic storage facility, tunnel, high-security, or restored power core interior
+    const lightsLevel = this.level?.coreSequenceActive ? this.level.coreSequenceProgress : 0;
+    this.facilityBackdrop.draw(ctx, this.camera.x, this.level.backdropTheme, lightsLevel);
 
     // Ambient snowfall
     this._drawSnow(ctx);
@@ -1303,6 +1254,8 @@ export class Game {
         msg = promptItem.kind === 'rotor'
           ? '[A/D] ROTATE • [SPACE] EXIT'
           : '[W/S] VALVE • [SPACE] EXIT';
+      } else if (promptItem.kind === 'powerCore') {
+        msg = this.level.areTowersBalanced ? '[SPACE / CLICK] ACTIVATE CORE!' : `BALANCE TOWERS (${this.level.balancedTowers}/${this.level.totalTowers})`;
       } else if (promptItem.kind === 'switch') {
         msg = '[SPACE / CLICK] TOGGLE SWITCH';
       } else if (promptItem.kind === 'rotor') {
@@ -1349,8 +1302,15 @@ export class Game {
 
   _drawSnow(ctx) {
     if (this.settings.snowMode === 'off') return;
+    const snowFade = this.level?.coreSequenceActive
+      ? Math.max(0, 1 - this.level.coreSequenceProgress * 1.25)
+      : 1;
+    if (snowFade <= 0.02) return;
+
     const limit = this.settings.snowMode === 'low' ? 36 : this.snowflakes.length;
 
+    ctx.save();
+    ctx.globalAlpha = snowFade;
     for (let i = 0; i < limit; i++) {
       const flake = this.snowflakes[i];
       ctx.fillStyle = flake.glow ? 'rgba(94, 234, 212, 0.65)' : 'rgba(224, 242, 254, 0.55)';
@@ -1358,5 +1318,6 @@ export class Game {
       ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
   }
 }

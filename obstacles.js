@@ -839,16 +839,27 @@ export class CryoFacilityBackdrop {
     }
   }
 
-  draw(ctx, cameraX = 0, theme = 'default') {
+  draw(ctx, cameraX = 0, theme = 'default', lightsLevel = 0) {
     const w = this.width;
     const h = this.height;
     const pulse = 0.68 + 0.32 * Math.sin(this.time * 2.0);
     const isUnderground = theme === 'underground_tunnel';
     const isHighSecurity = theme === 'high_security';
+    const isPowerCore = theme === 'power_core';
 
-    // Deep cryogenic facility, underground tunnel, or high-security vault gradient
+    // Deep cryogenic facility backdrop with optional activation facility illumination
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    if (isHighSecurity) {
+    if (isPowerCore) {
+      if (lightsLevel > 0.02) {
+        sky.addColorStop(0, `rgba(12, 48, 84, ${0.4 + 0.6 * lightsLevel})`);
+        sky.addColorStop(0.5, '#0c2d4d');
+        sky.addColorStop(1, '#123d66');
+      } else {
+        sky.addColorStop(0, '#04091a');
+        sky.addColorStop(0.5, '#0a1834');
+        sky.addColorStop(1, '#0f2448');
+      }
+    } else if (isHighSecurity) {
       sky.addColorStop(0, '#090412');
       sky.addColorStop(0.5, '#0c1328');
       sky.addColorStop(1, '#121c38');
@@ -918,6 +929,35 @@ export class CryoFacilityBackdrop {
     const pipeShift = -(cameraX * 0.38) % pipeTile;
     for (let x = pipeShift - pipeTile; x < w + pipeTile; x += pipeTile) {
       this._drawBackgroundPipeSpan(ctx, x, pipeTile, h, pulse);
+    }
+
+    // Facility ceiling floodlights turning on during Central Power Core restoration
+    if (lightsLevel > 0.01) {
+      ctx.save();
+      const lightSpacing = 220;
+      const lightShift = -(cameraX * 0.45) % lightSpacing;
+      for (let lx = lightShift - lightSpacing; lx < w + lightSpacing; lx += lightSpacing) {
+        const cx = lx + 110;
+        const cone = ctx.createLinearGradient(cx, 12, cx, h);
+        cone.addColorStop(0, `rgba(224, 249, 255, ${0.42 * lightsLevel})`);
+        cone.addColorStop(0.55, `rgba(94, 234, 212, ${0.18 * lightsLevel})`);
+        cone.addColorStop(1, 'rgba(94, 234, 212, 0)');
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(cx - 22, 12);
+        ctx.lineTo(cx + 22, 12);
+        ctx.lineTo(cx + 150, h);
+        ctx.lineTo(cx - 150, h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * lightsLevel})`;
+        ctx.fillRect(cx - 26, 6, 52, 8);
+      }
+
+      ctx.fillStyle = `rgba(186, 250, 255, ${0.16 * lightsLevel})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
     }
   }
 
@@ -1678,6 +1718,10 @@ export class CupRotor {
     windStrength = 1.0,
     windResistance = 0.15,
     radius = 28,
+    windFluctuationAmp = 0,
+    windFluctuationSpeed = 1.3,
+    windFluctuationPhase = 0,
+    windStrengthFluctuation = 0,
   }) {
     this.kind = 'rotor';
     this.id = id;
@@ -1688,9 +1732,16 @@ export class CupRotor {
 
     this.rawAngle = rotorAngle;
     this.targetAngle = rotorAngle;
-    this.windDirection = normalizeAngleDeg(windDirection);
+    this.baseWindDirection = normalizeAngleDeg(windDirection);
+    this.windDirection = this.baseWindDirection;
+    this.baseWindStrength = windStrength;
     this.windStrength = windStrength;
     this.windResistance = windResistance;
+    this.windFluctuationAmp = windFluctuationAmp;
+    this.windFluctuationSpeed = windFluctuationSpeed;
+    this.windFluctuationPhase = windFluctuationPhase;
+    this.windStrengthFluctuation = windStrengthFluctuation;
+    this.fluctTimer = 0;
 
     this.spinPhase = 0;
     this.currentWindRatio = 0.5;
@@ -1735,6 +1786,15 @@ export class CupRotor {
   update(dt) {
     if (this.shutdownTimer > 0) {
       this.shutdownTimer = Math.max(0, this.shutdownTimer - dt);
+    }
+    this.fluctTimer += dt;
+    if (this.windFluctuationAmp > 0) {
+      const wave = Math.sin(this.fluctTimer * this.windFluctuationSpeed + this.windFluctuationPhase);
+      this.windDirection = normalizeAngleDeg(this.baseWindDirection + wave * this.windFluctuationAmp);
+    }
+    if (this.windStrengthFluctuation > 0) {
+      const sWave = Math.cos(this.fluctTimer * (this.windFluctuationSpeed * 1.15) + this.windFluctuationPhase);
+      this.windStrength = Math.max(0.2, this.baseWindStrength + sWave * this.windStrengthFluctuation);
     }
     this.rawAngle = lerp(this.rawAngle, this.targetAngle, clamp(10 * dt, 0, 1));
     this.spinPhase += (0.8 + this.currentWindRatio * 8.5) * dt;
@@ -2085,7 +2145,7 @@ export class AnemometerTower {
  * Interactive cryogenic frost valve that opens (W/Up) or closes (S/Down) smoothly.
  */
 export class FrostValve {
-  constructor({ id, label = 'VALVE', x, y, openness = 0.5, radius = 22 }) {
+  constructor({ id, label = 'VALVE', x, y, openness = 0.5, radius = 22, advanced = false }) {
     this.kind = 'valve';
     this.id = id;
     this.label = label;
@@ -2094,6 +2154,7 @@ export class FrostValve {
     this.radius = radius;
     this.openness = openness; // 0..1
     this.targetOpen = openness;
+    this.advanced = advanced;
     this.shutdownTimer = 0;
   }
 
@@ -2190,12 +2251,20 @@ export class FrostValve {
     ctx.stroke();
     ctx.restore();
 
-    // Openness arc indicator
-    ctx.strokeStyle = '#38bdf8';
+    // Openness arc indicator + optional advanced precision band marker
+    ctx.strokeStyle = this.advanced ? '#fde047' : '#38bdf8';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius + 2, -Math.PI * 0.5, -Math.PI * 0.5 + this.openness * Math.PI * 2);
     ctx.stroke();
+
+    if (this.advanced) {
+      ctx.strokeStyle = 'rgba(34, 197, 94, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius + 6, -Math.PI * 0.5 + 0.68 * Math.PI * 2, -Math.PI * 0.5 + 0.82 * Math.PI * 2);
+      ctx.stroke();
+    }
 
     ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
@@ -2203,7 +2272,7 @@ export class FrostValve {
       ctx.fillStyle = '#fb7185';
       ctx.fillText(`SHUTDOWN ${this.shutdownTimer.toFixed(1)}s`, this.x, this.y - this.radius - 13);
     } else {
-      ctx.fillStyle = isEngaged ? '#fbbf24' : '#bae6fd';
+      ctx.fillStyle = isEngaged ? '#fbbf24' : this.advanced ? '#fde047' : '#bae6fd';
       ctx.fillText(`${this.label} ${Math.round(this.openness * 100)}%`, this.x, this.y - this.radius - 13);
     }
 
@@ -2669,5 +2738,186 @@ export class WindPathway {
       active: mainActive,
       speedPhase: this.flowPhase,
     });
+  }
+}
+
+/**
+ * Central Cryogenic Power Core activated once all six wind towers reach their target band.
+ */
+export class CentralPowerCore {
+  constructor({ id = 'core-main', label = 'CRYO CORE', x, y }) {
+    this.kind = 'powerCore';
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.w = 84;
+    this.h = 115;
+    this.activated = false;
+    this.activationProgress = 0;
+    this.timer = 0;
+    this.ringAngle = 0;
+  }
+
+  containsPoint(wx, wy) {
+    return (
+      wx >= this.x - 14 &&
+      wx <= this.x + this.w + 14 &&
+      wy >= this.y - 14 &&
+      wy <= this.y + this.h + 14
+    );
+  }
+
+  distanceToBody(body) {
+    const cx = body.x + body.w * 0.5;
+    const cy = body.y + body.h * 0.5;
+    return Math.hypot(cx - (this.x + this.w * 0.5), cy - (this.y + this.h * 0.5));
+  }
+
+  activate() {
+    this.activated = true;
+  }
+
+  update(dt, areTowersBalanced = false) {
+    this.timer += dt;
+    const speed = this.activated ? 7.5 : areTowersBalanced ? 3.6 : 1.1;
+    this.ringAngle += speed * dt;
+  }
+
+  getStatusText() {
+    return this.activated ? `${this.label} • ACTIVATING` : `${this.label} • POWER CORE`;
+  }
+
+  drawConduits(ctx, towers = []) {
+    const cx = this.x + this.w * 0.5;
+    const cy = this.y + 44;
+    const flowPhase = (this.timer * (this.activated ? 2.8 : 1.1)) % 1;
+
+    ctx.save();
+    for (const t of towers) {
+      const tx = t.x + t.w * 0.5;
+      const ty = t.y + t.h - 14;
+      const lit = this.activated || t.isBalanced;
+      const glowColor = this.activated ? '#fde047' : t.isBalanced ? '#22c55e' : '#38bdf8';
+
+      ctx.strokeStyle = this.activated
+        ? 'rgba(253, 224, 71, 0.78)'
+        : lit
+          ? 'rgba(94, 234, 212, 0.55)'
+          : 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = this.activated ? 6 : lit ? 3.5 : 2;
+      if (!lit) ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx, cy);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (lit) {
+        // Animated power pulse traveling tower -> central core
+        const midLen = Math.abs(cy - ty);
+        const horizLen = Math.abs(cx - tx);
+        const total = Math.max(1, midLen + horizLen);
+        const dist = flowPhase * total;
+        const px = dist <= midLen ? tx : lerp(tx, cx, (dist - midLen) / Math.max(1, horizLen));
+        const py = dist <= midLen ? lerp(ty, cy, dist / Math.max(1, midLen)) : cy;
+        ctx.fillStyle = this.activated ? '#ffffff' : glowColor;
+        ctx.beginPath();
+        ctx.arc(px, py, this.activated ? 5.5 : 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  draw(ctx, { isNear = false, isHovered = false, balancedTowers = 0, totalTowers = 6 } = {}) {
+    const cx = this.x + this.w * 0.5;
+    const cy = this.y + 48;
+    const ready = balancedTowers >= totalTowers;
+    const p = this.activationProgress;
+
+    ctx.save();
+
+    // Expanding activation radiance
+    const haloR = this.activated ? 72 + p * 180 : ready ? 62 : 42;
+    const halo = ctx.createRadialGradient(cx, cy, 8, cx, cy, haloR);
+    halo.addColorStop(0, this.activated ? `rgba(255, 255, 255, ${0.7 + 0.3 * p})` : ready ? 'rgba(94, 234, 212, 0.45)' : 'rgba(56, 189, 248, 0.16)');
+    halo.addColorStop(0.5, this.activated ? `rgba(94, 234, 212, ${0.45 + 0.4 * p})` : 'rgba(56, 189, 248, 0.08)');
+    halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Vertical plasma sky-beam on activation
+    if (this.activated && p > 0.05) {
+      const beamW = 24 + p * 54;
+      const beam = ctx.createLinearGradient(cx - beamW * 0.5, 0, cx + beamW * 0.5, 0);
+      beam.addColorStop(0, 'rgba(94, 234, 212, 0)');
+      beam.addColorStop(0.5, `rgba(224, 252, 255, ${0.72 * Math.min(1, p * 1.4)})`);
+      beam.addColorStop(1, 'rgba(94, 234, 212, 0)');
+      ctx.fillStyle = beam;
+      ctx.fillRect(cx - beamW * 0.5, -240, beamW, this.y + 60 + 240);
+    }
+
+    if ((isNear || isHovered) && ready && !this.activated) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 5]);
+      ctx.strokeRect(this.x - 6, this.y - 6, this.w + 12, this.h + 12);
+      ctx.setLineDash([]);
+    }
+
+    // Core pedestal & structural clamps
+    ctx.fillStyle = '#0f2238';
+    ctx.strokeStyle = this.activated ? '#fde047' : ready ? '#22c55e' : '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.fillRect(this.x + 8, this.y + this.h - 22, this.w - 16, 22);
+    ctx.strokeRect(this.x + 8, this.y + this.h - 22, this.w - 16, 22);
+
+    // Dual spinning gyroscope containment rings
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(this.ringAngle);
+    ctx.strokeStyle = this.activated ? '#fde047' : ready ? '#5eead4' : '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 32, 16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.rotate(Math.PI * 0.5 + this.ringAngle * 0.6);
+    ctx.strokeStyle = this.activated ? '#ffffff' : '#7dd3fc';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 28, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Inner glowing core sphere
+    ctx.fillStyle = this.activated ? '#ffffff' : ready ? '#5eead4' : '#0ea5e9';
+    ctx.beginPath();
+    ctx.arc(cx, cy, this.activated ? 16 + p * 6 : 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 6-segment tower status bar across base
+    for (let i = 0; i < totalTowers; i++) {
+      const sx = this.x + 14 + i * 10;
+      const sy = this.y + this.h - 14;
+      ctx.fillStyle = this.activated || i < balancedTowers ? '#22c55e' : '#334155';
+      ctx.fillRect(sx, sy, 7, 7);
+    }
+
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.activated ? '#fde047' : ready ? '#4ade80' : '#bae6fd';
+    const caption = this.activated
+      ? 'CORE IGNITED!'
+      : ready
+        ? '[SPACE / CLICK] ACTIVATE CORE!'
+        : `CRYO CORE (${balancedTowers}/${totalTowers})`;
+    ctx.fillText(caption, cx, this.y - 10);
+
+    ctx.restore();
   }
 }
