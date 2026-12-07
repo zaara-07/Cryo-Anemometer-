@@ -57,6 +57,15 @@ export class Game {
       glow: Math.random() < 0.25,
     }));
 
+    // Pre-allocated ambient wind stream motes (single-batch draw, zero allocations per frame)
+    this.windMotes = Array.from({ length: 24 }, () => ({
+      x: Math.random() * LOGICAL_WIDTH,
+      y: 35 + Math.random() * (LOGICAL_HEIGHT - 70),
+      len: 14 + Math.random() * 22,
+      speedScale: 0.7 + Math.random() * 0.65,
+    }));
+    this.levelTransition = { timer: 0, duration: 0.55, label: '' };
+
     this.input = {
       left: false,
       right: false,
@@ -428,6 +437,12 @@ export class Game {
     this.loadLevel(index, true);
     this.state = 'playing';
     this.ui.showScreen('playing', this._playingScreenData());
+    this._triggerLevelTransition(this.level.name);
+  }
+
+  _triggerLevelTransition(label = '') {
+    this.levelTransition.timer = this.levelTransition.duration;
+    this.levelTransition.label = label;
   }
 
   _playingScreenData() {
@@ -673,6 +688,7 @@ export class Game {
     this.loadLevel(this.levelIndex, true);
     this.state = 'playing';
     this.ui.showScreen('playing', this._playingScreenData());
+    this._triggerLevelTransition(this.level.name);
   }
 
   advanceLevel() {
@@ -681,6 +697,7 @@ export class Game {
       this.loadLevel(this.levelIndex + 1, false);
       this.state = 'playing';
       this.ui.showScreen('playing', this._playingScreenData());
+      this._triggerLevelTransition(this.level.name);
     } else {
       this.state = 'victory';
       this.ui.showScreen('victory', {
@@ -1011,6 +1028,10 @@ export class Game {
 
   update(dt) {
     this._updateSnow(dt);
+    this._updateWindMotes(dt);
+    if (this.levelTransition.timer > 0) {
+      this.levelTransition.timer = Math.max(0, this.levelTransition.timer - dt);
+    }
 
     if (this.state === 'start' || this.state === 'story') {
       this.labBackdrop.update(dt);
@@ -1287,6 +1308,23 @@ export class Game {
     this._syncHUD();
   }
 
+  _updateWindMotes(dt) {
+    const baseWind = this.level?.ambientWind?.x ?? 25;
+    const avgRatio = (this.level?.averageWindPercent ?? 40) / 100;
+    const dir = baseWind >= 0 ? 1 : -1;
+    const speed = dir * (95 + Math.abs(baseWind) * 1.4 + avgRatio * 140);
+    for (const m of this.windMotes) {
+      m.x += speed * m.speedScale * dt;
+      if (m.x > LOGICAL_WIDTH + 30) {
+        m.x = -m.len - 10;
+        m.y = 35 + Math.random() * (LOGICAL_HEIGHT - 70);
+      } else if (m.x < -m.len - 30) {
+        m.x = LOGICAL_WIDTH + 10;
+        m.y = 35 + Math.random() * (LOGICAL_HEIGHT - 70);
+      }
+    }
+  }
+
   _updateSnow(dt) {
     const windShift = (this.level?.ambientWind?.x || 20) * 0.5;
     for (const flake of this.snowflakes) {
@@ -1356,8 +1394,9 @@ export class Game {
     const lightsLevel = this.level?.coreSequenceActive ? this.level.coreSequenceProgress : 0;
     this.facilityBackdrop.draw(ctx, this.camera.x, this.level.backdropTheme, lightsLevel);
 
-    // Ambient snowfall
+    // Ambient snowfall & lightweight wind-stream motes
     this._drawSnow(ctx);
+    this._drawWindMotes(ctx);
 
     if (this.level.isTutorialGrid) {
       this.level.draw(ctx, this.hoveredGridCell);
@@ -1439,6 +1478,52 @@ export class Game {
       }
     }
 
+    if (this.levelTransition.timer > 0) {
+      this._drawLevelTransition(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  _drawWindMotes(ctx) {
+    if (this.settings.snowMode === 'off') return;
+    const fade = this.level?.coreSequenceActive
+      ? Math.max(0.2, 1 - this.level.coreSequenceProgress)
+      : 1;
+    ctx.save();
+    ctx.strokeStyle = `rgba(125, 211, 252, ${0.2 * fade})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (const m of this.windMotes) {
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(m.x + m.len, m.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawLevelTransition(ctx) {
+    const t = clamp(this.levelTransition.timer / Math.max(0.01, this.levelTransition.duration), 0, 1);
+    const eased = t * t;
+    const scanY = (1 - t) * LOGICAL_HEIGHT;
+
+    ctx.save();
+    ctx.fillStyle = `rgba(4, 12, 24, ${0.78 * eased})`;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    ctx.fillStyle = `rgba(94, 234, 212, ${0.55 * t})`;
+    ctx.fillRect(0, scanY - 2, LOGICAL_WIDTH, 3);
+
+    if (this.levelTransition.label) {
+      ctx.globalAlpha = Math.min(1, t * 1.4);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#5eead4';
+      ctx.font = '700 11px monospace';
+      ctx.fillText('SECTOR INITIALIZED', LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5 - 14);
+      ctx.fillStyle = '#f0f9ff';
+      ctx.font = '800 22px "Segoe UI", sans-serif';
+      ctx.fillText(this.levelTransition.label, LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5 + 14);
+    }
     ctx.restore();
   }
 

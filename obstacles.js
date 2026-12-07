@@ -8,8 +8,9 @@ import {
 } from './physics.js';
 
 export class ParticleSystem {
-  constructor() {
+  constructor(maxParticles = 180) {
     this.particles = [];
+    this.maxParticles = maxParticles;
   }
 
   emit(x, y, count = 8, options = {}) {
@@ -27,6 +28,7 @@ export class ParticleSystem {
     } = options;
 
     for (let i = 0; i < count; i++) {
+      if (this.particles.length >= this.maxParticles) break;
       const a = angle + (Math.random() - 0.5) * spread;
       const spd = speedMin + Math.random() * (speedMax - speedMin);
       const life = lifeMin + Math.random() * (lifeMax - lifeMin);
@@ -53,7 +55,9 @@ export class ParticleSystem {
       const p = this.particles[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.particles.splice(i, 1);
+        const last = this.particles.length - 1;
+        if (i !== last) this.particles[i] = this.particles[last];
+        this.particles.pop();
         continue;
       }
       p.vy += p.gravity * dt;
@@ -232,7 +236,7 @@ export class Platform extends Obstacle {
     }
 
     const shakeX = this.kind === 'crumble' && this.crumbleTimer > 0
-      ? (Math.random() - 0.5) * 4
+      ? Math.sin(this.crumbleTimer * 52) * 2.5
       : 0;
 
     ctx.save();
@@ -1824,7 +1828,7 @@ export class EMPPulse extends Obstacle {
       ctx.fillText(`EMP ${this.secondsToNextPulse.toFixed(1)}s`, this.x, this.y - 18);
     }
 
-    // Active EMP shockwave ring
+    // Active EMP shockwave ring & lightweight electrical arcs
     if (this.active) {
       const alpha = Math.max(0.15, 1 - this.currentRadius / this.maxRadius);
       ctx.strokeStyle = `rgba(244, 114, 182, ${alpha})`;
@@ -1838,6 +1842,22 @@ export class EMPPulse extends Obstacle {
       ctx.beginPath();
       ctx.arc(this.x, this.y, Math.max(2, this.currentRadius - 6), 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    if ((this.isWarning || this.active) && !this.disabled) {
+      const arcColor = this.active ? '#f9a8d4' : '#fde047';
+      const arcSpan = this.active ? Math.min(this.maxRadius * 0.72, 18 + this.currentRadius * 0.45) : 22;
+      ctx.strokeStyle = arcColor;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 4; i++) {
+        const baseA = this.timer * 14 + (i * Math.PI) / 2;
+        const midA = baseA + Math.sin(this.timer * 37 + i) * 0.25;
+        ctx.beginPath();
+        ctx.moveTo(this.x + Math.cos(baseA) * 11, this.y + Math.sin(baseA) * 11);
+        ctx.lineTo(this.x + Math.cos(midA) * (arcSpan * 0.58), this.y + Math.sin(midA) * (arcSpan * 0.58));
+        ctx.lineTo(this.x + Math.cos(baseA - 0.14) * arcSpan, this.y + Math.sin(baseA - 0.14) * arcSpan);
+        ctx.stroke();
+      }
     }
 
     // Emitter coil core
@@ -2167,12 +2187,28 @@ export class AnemometerTower {
       ctx.setLineDash([]);
 
       if (activeFlow && this.displayPercent > 4) {
-        const px = lerp(srcX, tx, this.flowPhase);
-        const py = lerp(srcY, ty, this.flowPhase);
-        ctx.fillStyle = state.color;
-        ctx.beginPath();
-        ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-        ctx.fill();
+        const ang = Math.atan2(ty - srcY, tx - srcX);
+        for (let k = 0; k < 2; k++) {
+          const t = (this.flowPhase + k * 0.5) % 1;
+          const px = lerp(srcX, tx, t);
+          const py = lerp(srcY, ty, t);
+          ctx.fillStyle = state.color;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(ang);
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-3, -3);
+          ctx.lineTo(2, 0);
+          ctx.lineTo(-3, 3);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
       ctx.restore();
     };
@@ -2384,13 +2420,16 @@ export class FrostValve {
     ctx.fillRect(this.x - 28, this.y + 5, 6, 20);
     ctx.fillRect(this.x + 22, this.y + 5, 6, 20);
 
-    // Glowing cryo-flow core inside pipe when open, frost crystals when mostly closed
-    if (this.openness > 0.25) {
-      ctx.fillStyle = `rgba(94, 234, 212, ${0.4 + 0.5 * this.openness})`;
-      ctx.fillRect(this.x - 20, this.y + 13, 40, 4);
-    } else {
-      ctx.fillStyle = '#bae6fd';
-      ctx.fillRect(this.x - 16, this.y + 7, 32, 3);
+    // Smoothly expanding cryo-flow beam & melting frost seal as valve opens/closes
+    if (this.openness > 0.04) {
+      const flowW = 40 * this.openness;
+      ctx.fillStyle = `rgba(94, 234, 212, ${0.3 + 0.65 * this.openness})`;
+      ctx.fillRect(this.x - flowW * 0.5, this.y + 13, flowW, 4);
+    }
+    if (this.openness < 0.75) {
+      const frostRatio = clamp(1 - this.openness / 0.75, 0, 1);
+      ctx.fillStyle = `rgba(186, 230, 253, ${0.85 * frostRatio})`;
+      ctx.fillRect(this.x - 16 * frostRatio, this.y + 7, 32 * frostRatio, 3);
     }
 
     if (isNear || isHovered || isEngaged) {
