@@ -69,6 +69,7 @@ export function getArithmeticRule(ruleId) {
  * Deterministic level score and 1-3 star rating calculation.
  */
 export function calculateLevelScore({
+  isTrainingRoom = false,
   isTutorialGrid = false,
   moves = 0,
   wrongMoves = 0,
@@ -77,6 +78,12 @@ export function calculateLevelScore({
   lives = 3,
   timeSeconds = 0,
 }) {
+  if (isTrainingRoom) {
+    const score = Math.max(400, Math.round(1200 - Math.floor(timeSeconds * 4)));
+    const stars = timeSeconds <= 45 ? 3 : timeSeconds <= 85 ? 2 : 1;
+    return { score, stars };
+  }
+
   if (isTutorialGrid) {
     const extraMoves = Math.max(0, moves - 8);
     const score = Math.max(200, Math.round(1000 - extraMoves * 45 - wrongMoves * 80));

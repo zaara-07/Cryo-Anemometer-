@@ -47,15 +47,40 @@ export const LEVEL_DEFINITIONS = [
   {
     name: 'Basic Wind Control',
     difficulty: 'Easy',
-    isTutorialGrid: true,
+    isTrainingRoom: true,
+    requiredHoldSeconds: 3.0,
     width: 960,
     height: 540,
-    spawn: { x: 80, y: 400 },
-    ambientWind: { x: 18, y: 0 },
+    spawn: { x: 55, y: 410 },
+    ambientWind: { x: 15, y: 0 },
     initialRuleId: 'even',
-    requiredCores: 3,
-    towers: [],
-    cores: [{ value: 2 }, { value: 4 }, { value: 5 }],
+    requiredCores: 0,
+    checkpoints: [],
+    platforms: [
+      { x: 0, y: 470, w: 960, h: 70, kind: 'solid' },
+      { x: 520, y: 340, w: 380, h: 22, kind: 'solid' },
+    ],
+    windZones: [
+      { x: 420, y: 210, w: 95, h: 260, forceX: 25, forceY: -1650 },
+    ],
+    rotors: [
+      { id: 'r1', label: 'ROTOR-1', x: 155, y: 436, rotorAngle: 250, windDirection: 180, windStrength: 1.15, windResistance: 0.15 },
+      { id: 'r2', label: 'ROTOR-2', x: 585, y: 306, rotorAngle: 85, windDirection: 0, windStrength: 1.16, windResistance: 0.15 },
+    ],
+    valves: [
+      { id: 'v1', label: 'VALVE-1', x: 245, y: 448, openness: 0.45 },
+      { id: 'v2', label: 'VALVE-2', x: 675, y: 318, openness: 0.50 },
+    ],
+    towers: [
+      { id: 't1', label: 'TOWER-1', x: 330, y: 378, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
+      { id: 't2', label: 'TOWER-2', x: 775, y: 248, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
+    ],
+    switches: [],
+    spikes: [],
+    anemometers: [],
+    emps: [],
+    cores: [],
+    goal: null,
   },
   {
     name: 'Frost Fracture Challenge',
@@ -919,6 +944,9 @@ export class Level {
     this.index = index;
     this.name = `Level ${index + 1}: ${def.name}`;
     this.isTutorialGrid = false;
+    this.isTrainingRoom = Boolean(def.isTrainingRoom);
+    this.requiredHoldSeconds = def.requiredHoldSeconds ?? 3.0;
+    this.stabilityTimer = 0;
     this.width = def.width;
     this.height = def.height;
     this.spawn = { ...def.spawn };
@@ -935,9 +963,9 @@ export class Level {
     this.switches = (def.switches || []).map((s) => new CryoSwitch(s));
     this.checkpoints = (def.checkpoints || []).map((cp) => new RuleCheckpoint(cp));
     this.cores = def.cores.map((c) => new CryoCore(c));
-    this.goal = new BeaconGoal(def.goal);
+    this.goal = def.goal ? new BeaconGoal(def.goal) : null;
 
-    this.requiredCores = def.requiredCores ?? Math.max(1, Math.floor(this.cores.length * 0.5));
+    this.requiredCores = def.requiredCores ?? Math.max(0, Math.floor(this.cores.length * 0.5));
     this.stage = 1;
     this.totalStages = 1 + this.checkpoints.length;
     this.activeRule = getArithmeticRule(def.initialRuleId || 'even');
@@ -988,7 +1016,43 @@ export class Level {
   }
 
   get isBeaconUnlocked() {
+    if (this.isTrainingRoom) return false;
     return this.collectedCores >= this.totalCores && this.areTowersBalanced;
+  }
+
+  get isTrainingComplete() {
+    return this.isTrainingRoom && this.stabilityTimer >= this.requiredHoldSeconds;
+  }
+
+  getTrainingTutorialStep() {
+    const t1 = this.towers[0];
+    const t2 = this.towers[1];
+    if (t1 && !t1.isBalanced) {
+      if (t1.alignment < 0.72) {
+        return {
+          stepNum: 1,
+          title: 'STEP 1: ROTATE CUP ROTOR-1',
+          text: 'Move to ROTOR-1 and press [SPACE] (or click/drag it). Use [A/D] or buttons below to point its vane toward the blue wind arrow.',
+        };
+      }
+      return {
+        stepNum: 2,
+        title: 'STEP 2: ADJUST FROST VALVE-1',
+        text: 'Use VALVE-1 ([W/S], click, or Open/Close buttons) to adjust airflow until TOWER-1’s gauge turns GREEN (60%–82%).',
+      };
+    }
+    if (t2 && !t2.isBalanced) {
+      return {
+        stepNum: 3,
+        title: 'STEP 3: CALIBRATE STATION 2',
+        text: 'Ride the central updraft to the upper catwalk (or click ROTOR-2 & VALVE-2). Balance TOWER-2 into the GREEN zone (60%–82%).',
+      };
+    }
+    return {
+      stepNum: 4,
+      title: 'STEP 4: HOLD BOTH TOWERS BALANCED',
+      text: `Great! Keep BOTH wind-speed gauges in the GREEN target zone for 3 continuous seconds (${this.stabilityTimer.toFixed(1)}s / ${this.requiredHoldSeconds.toFixed(1)}s).`,
+    };
   }
 
   update(dt) {
@@ -999,6 +1063,15 @@ export class Level {
       const valve = t.valveIndex !== null ? this.valves[t.valveIndex] || null : null;
       t.update(dt, rotor, valve);
     }
+
+    if (this.isTrainingRoom) {
+      if (this.areTowersBalanced) {
+        this.stabilityTimer = Math.min(this.requiredHoldSeconds, this.stabilityTimer + dt);
+      } else {
+        this.stabilityTimer = 0;
+      }
+    }
+
     for (const s of this.switches) {
       s.update(dt);
       if (s.targetEmpIndex !== null && this.emps[s.targetEmpIndex]) {
@@ -1025,7 +1098,9 @@ export class Level {
     for (const emp of this.emps) emp.update(dt);
     for (const cp of this.checkpoints) cp.update(dt);
     for (const core of this.cores) core.update(dt);
-    this.goal.update(dt, this.isBeaconUnlocked);
+    if (this.goal) {
+      this.goal.update(dt, this.isBeaconUnlocked);
+    }
   }
 
   draw(ctx, interactionState = {}) {
@@ -1049,14 +1124,98 @@ export class Level {
     for (const anem of this.anemometers) anem.draw(ctx);
     for (const emp of this.emps) emp.draw(ctx);
     for (const core of this.cores) core.draw(ctx);
-    this.goal.draw(
-      ctx,
-      this.isBeaconUnlocked,
-      this.collectedCores,
-      this.totalCores,
-      this.balancedTowers,
-      this.totalTowers
-    );
+    if (this.goal) {
+      this.goal.draw(
+        ctx,
+        this.isBeaconUnlocked,
+        this.collectedCores,
+        this.totalCores,
+        this.balancedTowers,
+        this.totalTowers
+      );
+    }
+    if (this.isTrainingRoom) {
+      this._drawTrainingOverlay(ctx);
+    }
+  }
+
+  _drawTrainingOverlay(ctx) {
+    const info = this.getTrainingTutorialStep();
+    const holdRatio = clamp(this.stabilityTimer / this.requiredHoldSeconds, 0, 1);
+
+    ctx.save();
+
+    // Training Room header & step-by-step tutorial box
+    ctx.fillStyle = 'rgba(6, 20, 36, 0.9)';
+    ctx.strokeStyle = this.areTowersBalanced ? '#22c55e' : 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(24, 18, 520, 96, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5eead4';
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('TRAINING ROOM • DIFFICULTY: EASY • NO HAZARDS', 38, 36);
+
+    ctx.fillStyle = this.areTowersBalanced ? '#4ade80' : '#facc15';
+    ctx.font = '800 13px monospace';
+    ctx.fillText(info.title, 38, 56);
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = '500 12px "Segoe UI", sans-serif';
+    this._drawWrappedTrainingText(ctx, info.text, 38, 76, 492, 16);
+
+    // 3-Second Continuous Balance Stability Meter (top-right)
+    ctx.fillStyle = 'rgba(6, 20, 36, 0.9)';
+    ctx.strokeStyle = this.areTowersBalanced ? '#22c55e' : 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(566, 18, 370, 68, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px monospace';
+    ctx.fillText(`TARGET HOLD (BOTH TOWERS GREEN): ${this.balancedTowers}/2`, 582, 38);
+
+    ctx.fillStyle = this.areTowersBalanced ? '#4ade80' : '#38bdf8';
+    ctx.font = '800 13px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${this.stabilityTimer.toFixed(1)}s / ${this.requiredHoldSeconds.toFixed(1)}s`, 920, 38);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(582, 50, 338, 16, 8);
+    ctx.fill();
+
+    if (holdRatio > 0) {
+      ctx.fillStyle = holdRatio >= 1 ? '#22c55e' : '#5eead4';
+      ctx.beginPath();
+      ctx.roundRect(582, 50, Math.max(12, 338 * holdRatio), 16, 8);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawWrappedTrainingText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let line = '';
+    let cy = y;
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        ctx.fillText(line, x, cy);
+        line = word;
+        cy += lineHeight;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, x, cy);
   }
 }
 

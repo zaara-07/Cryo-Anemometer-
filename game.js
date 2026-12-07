@@ -419,7 +419,10 @@ export class Game {
     this.sectorsCleared = 0;
     this.loadLevel(index, true);
     this.state = 'playing';
-    this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
+    this.ui.showScreen('playing', {
+      isTutorialGrid: Boolean(this.level.isTutorialGrid),
+      isTrainingRoom: Boolean(this.level.isTrainingRoom),
+    });
   }
 
   loadLevel(index, fullResetLives = false) {
@@ -450,7 +453,9 @@ export class Game {
     this.camera.x = 0;
     this.camera.y = 0;
     this.ui.hideRuleChangeBanner();
-    this._applyRuleChange(this.level.activeRule.id, this.level.stage, false);
+    if (!this.level.isTrainingRoom) {
+      this._applyRuleChange(this.level.activeRule.id, this.level.stage, false);
+    }
     this._syncHUD();
   }
 
@@ -548,6 +553,7 @@ export class Game {
     this.audio.updateWindIntensity(0, false);
 
     const { score, stars } = calculateLevelScore({
+      isTrainingRoom: Boolean(this.level.isTrainingRoom),
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       moves: this.level.moves || 0,
       wrongMoves: this.level.wrongMoves || 0,
@@ -573,8 +579,8 @@ export class Game {
         sectorName: this.level.name,
         score,
         stars,
-        cores: this.level.collectedCores,
-        totalCores: this.level.totalCores,
+        cores: this.level.isTrainingRoom ? this.level.balancedTowers : this.level.collectedCores,
+        totalCores: this.level.isTrainingRoom ? this.level.totalTowers : this.level.totalCores,
         time: this.levelTime,
         unlimitedTime: Boolean(this.level.unlimitedTime),
         peakWind: this.level.isTutorialGrid ? 100 : this.level.averageWindPercent,
@@ -586,7 +592,10 @@ export class Game {
     this.audio.playClick();
     this.loadLevel(this.levelIndex, true);
     this.state = 'playing';
-    this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
+    this.ui.showScreen('playing', {
+      isTutorialGrid: Boolean(this.level.isTutorialGrid),
+      isTrainingRoom: Boolean(this.level.isTrainingRoom),
+    });
   }
 
   advanceLevel() {
@@ -594,7 +603,10 @@ export class Game {
     if (this.levelIndex + 1 < LEVEL_DEFINITIONS.length) {
       this.loadLevel(this.levelIndex + 1, false);
       this.state = 'playing';
-      this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
+      this.ui.showScreen('playing', {
+        isTutorialGrid: Boolean(this.level.isTutorialGrid),
+        isTrainingRoom: Boolean(this.level.isTrainingRoom),
+      });
     } else {
       this.state = 'victory';
       this.ui.showScreen('victory', {
@@ -646,7 +658,10 @@ export class Game {
   resumeGame() {
     this.audio.playClick();
     this.state = 'playing';
-    this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
+    this.ui.showScreen('playing', {
+      isTutorialGrid: Boolean(this.level.isTutorialGrid),
+      isTrainingRoom: Boolean(this.level.isTrainingRoom),
+    });
   }
 
   toggleMute() {
@@ -923,10 +938,26 @@ export class Game {
       this._handleDamage(true);
     }
 
+    // Check Training Room completion (both towers balanced for 3 continuous seconds)
+    if (this.state === 'playing' && this.level.isTrainingComplete) {
+      for (const t of this.level.towers) {
+        this.particles.emit(t.x + t.w * 0.5, t.y + 20, 20, {
+          color: '#22c55e',
+          speedMin: 60,
+          speedMax: 200,
+          gravity: 50,
+        });
+      }
+      this.audio.playLevelComplete();
+      this._completeCurrentLevel();
+      return;
+    }
+
     // Check beacon completion
     if (
       this.state === 'playing' &&
       this.level.isBeaconUnlocked &&
+      this.level.goal &&
       this.level.goal.hitsBody(this.player)
     ) {
       this.audio.playLevelComplete();

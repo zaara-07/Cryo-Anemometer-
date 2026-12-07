@@ -710,6 +710,8 @@ export class UIManager {
     this.hudWindBar = document.getElementById('hud-wind-bar');
     this.hudStage = document.getElementById('hud-stage');
     this.hudRule = document.getElementById('hud-rule');
+    this.hudRulePill = this.hudRule ? this.hudRule.closest('.hud-pill') : null;
+    this.hudCoresPill = this.hudCores ? this.hudCores.closest('.hud-pill') : null;
     this.hudLives = document.getElementById('hud-lives');
     this.hudDashBar = document.getElementById('hud-dash-bar');
 
@@ -960,6 +962,12 @@ export class UIManager {
 
     const playingOrPaused = state !== 'start' && state !== 'story';
     this.hud.classList.toggle('hidden', !playingOrPaused);
+    if (this.hudRulePill) {
+      this.hudRulePill.classList.toggle('hidden', Boolean(data.isTrainingRoom));
+    }
+    if (this.hudCoresPill) {
+      this.hudCoresPill.classList.toggle('hidden', Boolean(data.isTrainingRoom));
+    }
     this.interactionBar.classList.toggle('hidden', state !== 'playing' || Boolean(data.isTutorialGrid));
     this.updateTouchVisibility(state === 'playing');
 
