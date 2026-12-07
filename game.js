@@ -42,6 +42,7 @@ export class Game {
     this._adjustPenaltyCooldown = 0;
     this.totalCoresCollected = 0;
     this.sectorsCleared = 0;
+    this._outcomeResolved = false;
 
     this.settings = {
       snowMode: 'high', // 'high' | 'low' | 'off'
@@ -441,6 +442,7 @@ export class Game {
     this.levelIndex = index;
     this.totalCoresCollected = 0;
     this.sectorsCleared = 0;
+    this._outcomeResolved = false;
     this.loadLevel(index, true);
     this.state = 'playing';
     this.ui.showScreen('playing', this._playingScreenData());
@@ -494,6 +496,7 @@ export class Game {
     this.incorrectAdjustments = 0;
     this._stabilitySampleSum = 0;
     this._stabilitySampleCount = 0;
+    this._outcomeResolved = false;
     this.camera.x = 0;
     this.camera.y = 0;
     this.ui.hideRuleChangeBanner();
@@ -659,6 +662,10 @@ export class Game {
   }
 
   _completeCurrentLevel() {
+    if (this.state !== 'playing' || this._outcomeResolved) return false;
+    this._outcomeResolved = true;
+    this.engagedEquipment = null;
+    this._clearInputs();
     this.audio.updateWindIntensity(0, false);
 
     const { score, stars, starReason, breakdown } = this._computeScoreSummary();
@@ -703,6 +710,32 @@ export class Game {
         peakWind: this.level.isTutorialGrid ? 100 : this.level.averageWindPercent,
       });
     }
+    return true;
+  }
+
+  _failCurrentLevel({
+    reason = 'Sub-zero turbulence overwhelmed the MK-IV probe.',
+    badge = 'SYSTEM CRITICAL',
+    energyDepleted = false,
+  } = {}) {
+    if (this.state !== 'playing' || this._outcomeResolved) return false;
+    this._outcomeResolved = true;
+    this.engagedEquipment = null;
+    this._clearInputs();
+    this.state = 'gameOver';
+    this.audio.updateWindIntensity(0, false);
+
+    const { score } = this._computeScoreSummary();
+    this.ui.showScreen('gameOver', {
+      score,
+      failureReason: reason,
+      failureBadge: badge,
+      energyDepleted,
+      sectorsCleared: this.sectorsCleared,
+      totalSectors: LEVEL_DEFINITIONS.length,
+      totalCoresCollected: this.totalCoresCollected,
+    });
+    return true;
   }
 
   restartCurrentLevel() {
@@ -714,6 +747,7 @@ export class Game {
   }
 
   advanceLevel() {
+    if (this.state !== 'levelComplete') return false;
     const nextIndex = this.levelIndex + 1;
     if (nextIndex < LEVEL_DEFINITIONS.length) {
       if (!this.progress.isUnlocked(nextIndex)) {
@@ -857,7 +891,8 @@ export class Game {
     this._syncSettingsUI();
   }
 
-  _handleDamage(respawnOnHit = false) {
+  _handleDamage(respawnOnHit = false, failureReason = null) {
+    if (this.state !== 'playing' || this._outcomeResolved) return false;
     const damaged = this.player.takeDamage(this.particles, this.audio);
     if (!damaged) return false;
 
@@ -866,12 +901,14 @@ export class Game {
     }
 
     if (this.player.lives <= 0) {
-      this.state = 'gameOver';
-      this.audio.updateWindIntensity(0, false);
-      this.ui.showScreen('gameOver', {
-        sectorsCleared: this.sectorsCleared,
-        totalSectors: LEVEL_DEFINITIONS.length,
-        totalCoresCollected: this.totalCoresCollected,
+      this._failCurrentLevel({
+        reason:
+          failureReason ||
+          (respawnOnHit
+            ? 'Sub-zero abyss fall breached probe containment.'
+            : 'Cryogenic obstacle impact breached probe hull integrity.'),
+        badge: 'HULL BREACH',
+        energyDepleted: false,
       });
     } else if (respawnOnHit) {
       this.player.resetPosition(this.level.spawn.x, this.level.spawn.y);
@@ -881,6 +918,7 @@ export class Game {
   }
 
   _activateCentralCore(core) {
+    if (this.state !== 'playing' || this._outcomeResolved) return false;
     if (!this.level.areTowersBalanced) {
       this.audio.playLocked();
       this.ruleFeedbackTimer = 2.0;
@@ -1191,9 +1229,8 @@ export class Game {
         this.camera.y = lerp(this.camera.y, 0, clamp(5 * dt, 0, 1));
       }
       this._syncHUD();
-      if (this.level.isObjectiveComplete) {
+      if (this.level.isObjectiveComplete && this._completeCurrentLevel()) {
         this.audio.playLevelComplete();
-        this._completeCurrentLevel();
       }
       return;
     }
@@ -1317,12 +1354,14 @@ export class Game {
     }
 
     // Check hazards via unified reusable ObstacleManager
-    const hazardHit = this.state === 'playing'
+    const hazardHit = this.state === 'playing' && !this._outcomeResolved
       ? this.level.obstacleManager.checkHazardCollision(this.player)
       : null;
-    if (hazardHit && this._handleDamage(false)) {
+    if (hazardHit && this._handleDamage(false, 'Cryogenic hazard collision breached probe integrity.')) {
       this.obstacleHits += 1;
-      this.level.consumeEnergy(8, 'OBSTACLE IMPACT');
+      if (this.state === 'playing' && !this._outcomeResolved) {
+        this.level.consumeEnergy(8, 'OBSTACLE IMPACT');
+      }
       if (hazardHit.knockback.vx !== null && hazardHit.knockback.vx !== undefined) {
         this.player.vx = hazardHit.knockback.vx;
       }
@@ -1330,35 +1369,33 @@ export class Game {
         this.player.vy = hazardHit.knockback.vy;
       }
     }
+    if (this.state !== 'playing' || this._outcomeResolved) return;
 
     // Fall into abyss
-    if (this.state === 'playing' && this.player.y > this.level.height + 55) {
-      if (this._handleDamage(true)) {
+    if (this.player.y > this.level.height + 55) {
+      if (this._handleDamage(true, 'Probe fell into a sub-zero thermal crevasse.')) {
         this.obstacleHits += 1;
       }
     }
+    if (this.state !== 'playing' || this._outcomeResolved) return;
 
     // Energy depletion level failure (all active non-training sectors)
     if (
-      this.state === 'playing' &&
       !this.level.isTrainingRoom &&
       !this.level.coreSequenceActive &&
       this.level.energy <= 0
     ) {
       this.audio.playHit();
-      this.state = 'gameOver';
-      this.audio.updateWindIntensity(0, false);
-      this.ui.showScreen('gameOver', {
+      this._failCurrentLevel({
+        reason: 'The energy meter reached zero before all wind towers stabilized.',
+        badge: 'ENERGY DEPLETED',
         energyDepleted: true,
-        sectorsCleared: this.sectorsCleared,
-        totalSectors: LEVEL_DEFINITIONS.length,
-        totalCoresCollected: this.totalCoresCollected,
       });
       return;
     }
 
     // Check hold-based or simultaneous wind-tower objective completion (Levels 1-3)
-    if (this.state === 'playing' && this.level.isObjectiveComplete) {
+    if (this.state === 'playing' && !this._outcomeResolved && this.level.isObjectiveComplete) {
       for (const t of this.level.towers) {
         this.particles.emit(t.x + t.w * 0.5, t.y + 20, 20, {
           color: '#22c55e',
@@ -1367,20 +1404,23 @@ export class Game {
           gravity: 50,
         });
       }
-      this.audio.playLevelComplete();
-      this._completeCurrentLevel();
+      if (this._completeCurrentLevel()) {
+        this.audio.playLevelComplete();
+      }
       return;
     }
 
     // Check beacon completion
     if (
       this.state === 'playing' &&
+      !this._outcomeResolved &&
       this.level.isBeaconUnlocked &&
       this.level.goal &&
       this.level.goal.hitsBody(this.player)
     ) {
-      this.audio.playLevelComplete();
-      this._completeCurrentLevel();
+      if (this._completeCurrentLevel()) {
+        this.audio.playLevelComplete();
+      }
     }
 
     // Smooth camera tracking

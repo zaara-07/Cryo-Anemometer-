@@ -300,9 +300,10 @@
         </section>
 
         <!-- Level Complete Overlay -->
-        <section id="screen-level-complete" class="overlay-card overlay-panel is-hidden">
-          <div id="complete-unlock-badge" class="badge">BEACON CALIBRATED</div>
-          <h2 id="complete-title">Sector Complete</h2>
+        <section id="screen-level-complete" class="overlay-card overlay-panel is-win is-hidden">
+          <div id="complete-unlock-badge" class="badge badge-win">LEVEL UNLOCKED</div>
+          <h2 id="complete-title">Level Completed!</h2>
+          <p id="complete-sector-name" class="sector-callout"></p>
           <p id="complete-star-reason" class="subtitle"></p>
           <div class="stats-row">
             <div class="stat-box">
@@ -310,16 +311,16 @@
               <span id="complete-score" class="stat-value">0</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">RATING</span>
+              <span class="stat-label">STARS EARNED</span>
               <span id="complete-stars" class="stat-value stars-value">☆☆☆</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">COMPLETION TIME</span>
+              <span id="complete-time" class="stat-value">0.0s</span>
             </div>
             <div class="stat-box">
               <span class="stat-label">TOWERS</span>
               <span id="complete-cores" class="stat-value">0 / 0</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">TIME</span>
-              <span id="complete-time" class="stat-value">0.0s</span>
             </div>
             <div class="stat-box">
               <span class="stat-label">AVG WIND</span>
@@ -329,7 +330,7 @@
           <div id="complete-breakdown" class="score-breakdown"></div>
           <div class="actions">
             <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
-            <button id="btn-replay-level" class="btn btn-secondary" type="button">Replay</button>
+            <button id="btn-replay-level" class="btn btn-secondary" type="button">Replay Level</button>
             <button id="btn-complete-menu" class="btn btn-ghost" type="button">Main Menu</button>
           </div>
         </section>
@@ -337,19 +338,19 @@
         <!-- Game Over / Victory Overlay -->
         <section id="screen-end" class="overlay-card overlay-panel is-hidden">
           <div id="end-badge" class="badge">MISSION STATUS</div>
-          <h2 id="end-title">Probe Lost</h2>
-          <p id="end-message" class="subtitle"></p>
+          <h2 id="end-title">System Unstable!</h2>
+          <p id="end-message" class="subtitle failure-reason"></p>
           <div class="stats-row">
             <div id="end-score-box" class="stat-box">
               <span class="stat-label">FINAL SCORE</span>
               <span id="end-score" class="stat-value">0</span>
             </div>
             <div id="end-stars-box" class="stat-box">
-              <span class="stat-label">RATING</span>
+              <span class="stat-label">STARS EARNED</span>
               <span id="end-stars" class="stat-value stars-value">☆☆☆</span>
             </div>
             <div id="end-time-box" class="stat-box">
-              <span class="stat-label">TIME</span>
+              <span class="stat-label">COMPLETION TIME</span>
               <span id="end-time" class="stat-value">0.0s</span>
             </div>
             <div class="stat-box">
@@ -363,8 +364,8 @@
           </div>
           <div id="end-breakdown" class="score-breakdown"></div>
           <div class="actions">
-            <button id="btn-end-restart-level" class="btn btn-primary" type="button">Restart Level</button>
-            <button id="btn-retry-game" class="btn btn-primary" type="button">Try Again</button>
+            <button id="btn-end-restart-level" class="btn btn-primary" type="button">Retry Level</button>
+            <button id="btn-retry-game" class="btn btn-primary" type="button">Play From Level 1</button>
             <button id="btn-end-menu" class="btn btn-secondary" type="button">Main Menu</button>
           </div>
         </section>

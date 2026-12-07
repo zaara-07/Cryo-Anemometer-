@@ -324,23 +324,21 @@ body {
 /* Smooth Overlay Transitions */
 .overlay-panel {
   transition:
-    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.28s ease;
+    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease;
   will-change: opacity, transform;
 }
 
 .overlay-panel.is-active {
   opacity: 1;
   transform: translateY(0) scale(1);
-  filter: blur(0px);
   pointer-events: auto;
 }
 
 .overlay-panel.is-hidden {
   opacity: 0;
-  transform: translateY(14px) scale(0.97);
-  filter: blur(4px);
+  transform: translateY(16px) scale(0.96);
   pointer-events: none;
 }
 
@@ -504,6 +502,41 @@ body {
   z-index: 12;
 }
 
+.overlay-card.is-win {
+  border-color: rgba(52, 211, 153, 0.52);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.16) 0%, rgba(8, 22, 42, 0.94) 62%);
+  box-shadow: var(--shadow), 0 0 42px rgba(16, 185, 129, 0.22);
+}
+
+.overlay-card.is-lose {
+  border-color: rgba(248, 113, 113, 0.55);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(239, 68, 68, 0.18) 0%, rgba(18, 16, 30, 0.95) 62%);
+  box-shadow: var(--shadow), 0 0 42px rgba(239, 68, 68, 0.24);
+}
+
+@keyframes overlayChildIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.overlay-panel.is-active .stat-box {
+  animation: overlayChildIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.overlay-panel.is-active .stat-box:nth-child(1) { animation-delay: 0.04s; }
+.overlay-panel.is-active .stat-box:nth-child(2) { animation-delay: 0.09s; }
+.overlay-panel.is-active .stat-box:nth-child(3) { animation-delay: 0.14s; }
+.overlay-panel.is-active .stat-box:nth-child(4) { animation-delay: 0.19s; }
+.overlay-panel.is-active .stat-box:nth-child(5) { animation-delay: 0.24s; }
+
 .badge {
   display: inline-block;
   padding: 4px 12px;
@@ -516,6 +549,36 @@ body {
   font-weight: 700;
   letter-spacing: 0.14em;
   margin-bottom: 8px;
+}
+
+.badge.badge-win {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+}
+
+.badge.badge-lose {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+
+.sector-callout {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #5eead4;
+}
+
+.overlay-card.is-lose .failure-reason {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  color: #fecaca;
 }
 
 .badge-pulse {

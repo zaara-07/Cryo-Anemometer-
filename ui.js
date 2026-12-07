@@ -769,6 +769,7 @@ export class UIManager {
     this.pauseSectorName = document.getElementById('pause-sector-name');
     this.completeUnlockBadge = document.getElementById('complete-unlock-badge');
     this.completeTitle = document.getElementById('complete-title');
+    this.completeSectorName = document.getElementById('complete-sector-name');
     this.completeStarReason = document.getElementById('complete-star-reason');
     this.completeScore = document.getElementById('complete-score');
     this.completeStars = document.getElementById('complete-stars');
@@ -1098,7 +1099,10 @@ export class UIManager {
           ? `LEVEL ${data.unlockedNextLevelNum} UNLOCKED`
           : 'BEACON CALIBRATED';
       }
-      this.completeTitle.textContent = data.sectorName || 'Level Complete';
+      this.completeTitle.textContent = 'Level Completed!';
+      if (this.completeSectorName) {
+        this.completeSectorName.textContent = data.sectorName || '';
+      }
       if (this.completeStarReason) {
         this.completeStarReason.textContent = data.starReason || '';
       }
@@ -1108,28 +1112,34 @@ export class UIManager {
       this.completeTime.textContent = data.unlimitedTime ? 'Unlimited' : `${data.time.toFixed(1)}s`;
       this.completeWind.textContent = `${Math.round(data.peakWind)}%`;
       this._renderBreakdown(this.completeBreakdown, data.breakdown);
+      this.screens.levelComplete.classList.add('is-win');
       this._setPanelVisible(this.screens.levelComplete, true);
     } else if (state === 'victory' || state === 'gameOver') {
       const won = state === 'victory';
       const energyEmpty = Boolean(data.energyDepleted);
-      this.endBadge.textContent = won ? 'POWER CORE ONLINE' : energyEmpty ? 'ENERGY DEPLETED' : 'SIGNAL LOST';
-      this.endTitle.textContent = won
-        ? 'CRYO FACILITY RESTORED!'
-        : energyEmpty
-          ? 'Tunnel Core Powered Down'
-          : 'Probe Integrity Failed';
+      this.screens.end.classList.toggle('is-win', won);
+      this.screens.end.classList.toggle('is-lose', !won);
+      if (this.endBadge) {
+        this.endBadge.classList.toggle('badge-win', won);
+        this.endBadge.classList.toggle('badge-lose', !won);
+      }
+      this.endBadge.textContent = won
+        ? 'POWER CORE ONLINE'
+        : data.failureBadge || (energyEmpty ? 'ENERGY DEPLETED' : 'SYSTEM CRITICAL');
+      this.endTitle.textContent = won ? 'CRYO FACILITY RESTORED!' : 'System Unstable!';
       this.endMessage.textContent = won
         ? (data.starReason
             ? `${data.starReason} All six wind towers and the central cryogenic power core are stabilized.`
             : 'All six wind towers and the central cryogenic power core are stabilized. Facility power and lighting restored.')
-        : energyEmpty
-          ? 'The energy meter reached zero before all wind towers stabilized.'
-          : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
-      if (this.endScoreBox) this.endScoreBox.classList.toggle('hidden', !won);
+        : (data.failureReason ||
+            (energyEmpty
+              ? 'The energy meter reached zero before all wind towers stabilized.'
+              : 'Sub-zero turbulence overwhelmed the MK-IV probe. Re-deploy to retry calibration.'));
+      if (this.endScoreBox) this.endScoreBox.classList.toggle('hidden', false);
       if (this.endStarsBox) this.endStarsBox.classList.toggle('hidden', !won);
       if (this.endTimeBox) this.endTimeBox.classList.toggle('hidden', !won);
+      if (this.endScore) this.endScore.textContent = String(data.score ?? 0);
       if (won) {
-        if (this.endScore) this.endScore.textContent = String(data.score ?? 0);
         if (this.endStars) this.endStars.textContent = formatStars(data.stars ?? 1);
         if (this.endTime) {
           this.endTime.textContent = data.unlimitedTime ? 'Unlimited' : `${(data.time ?? 0).toFixed(1)}s`;
@@ -1142,7 +1152,7 @@ export class UIManager {
       this.endSectors.textContent = `${data.sectorsCleared} / ${data.totalSectors}`;
       this.endCores.textContent = String(data.totalCoresCollected);
       if (this.btnEndRestartLevel) {
-        this.btnEndRestartLevel.textContent = won ? 'Replay Level' : 'Restart Level';
+        this.btnEndRestartLevel.textContent = won ? 'Replay Level' : 'Retry Level';
         this.btnEndRestartLevel.classList.toggle('hidden', false);
       }
       if (this.btnRetryGame) {
