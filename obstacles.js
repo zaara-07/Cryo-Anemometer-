@@ -1150,10 +1150,18 @@ export class CryoFacilityBackdrop {
     ctx.fillRect(x - 14, 0, 28, h);
 
     // Vertical frost edge & glowing energy strip
-    ctx.fillStyle = `rgba(56, 189, 248, ${0.18 * pulse})`;
+    ctx.fillStyle = `rgba(56, 189, 248, ${0.22 * pulse})`;
     ctx.fillRect(x - 2, 48, 4, h - 96);
 
-    // Background rotating ventilation fan
+    // Metallic bay frost specular streak
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.06)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 28, h - 56);
+    ctx.lineTo(x + bayW - 32, 54);
+    ctx.stroke();
+
+    // Background glowing turbine ring & fan
     const fanX = x + bayW * 0.5;
     const fanY = 175;
     ctx.fillStyle = 'rgba(3, 10, 20, 0.72)';

@@ -961,20 +961,28 @@ export class UIManager {
     for (const item of eqHoldMap) {
       const btn = document.getElementById(item.id);
       if (!btn) continue;
+      const activePointers = new Set();
       const down = (e) => {
         e.preventDefault();
+        activePointers.add(e.pointerId ?? 'mouse');
+        if (e.pointerId !== undefined && btn.setPointerCapture) {
+          try { btn.setPointerCapture(e.pointerId); } catch {}
+        }
         btn.classList.add('active');
         this.handlers.onEquipmentHold(item.key, true);
       };
       const up = (e) => {
         e.preventDefault();
-        btn.classList.remove('active');
-        this.handlers.onEquipmentHold(item.key, false);
+        activePointers.delete(e.pointerId ?? 'mouse');
+        if (activePointers.size === 0) {
+          btn.classList.remove('active');
+          this.handlers.onEquipmentHold(item.key, false);
+        }
       };
       btn.addEventListener('pointerdown', down);
       btn.addEventListener('pointerup', up);
       btn.addEventListener('pointercancel', up);
-      btn.addEventListener('pointerleave', up);
+      btn.addEventListener('lostpointercapture', up);
     }
 
     document.getElementById('btn-eq-interact').addEventListener('click', () => {
@@ -998,22 +1006,31 @@ export class UIManager {
       const el = document.getElementById(item.id);
       if (!el) continue;
 
+      const activePointers = new Set();
+
       const press = (e) => {
         e.preventDefault();
+        activePointers.add(e.pointerId ?? 'touch');
+        if (e.pointerId !== undefined && el.setPointerCapture) {
+          try { el.setPointerCapture(e.pointerId); } catch {}
+        }
         el.classList.add('active');
         this.handlers.onTouchInput(item.key, true, item.trigger);
       };
 
       const release = (e) => {
         e.preventDefault();
-        el.classList.remove('active');
-        this.handlers.onTouchInput(item.key, false);
+        activePointers.delete(e.pointerId ?? 'touch');
+        if (activePointers.size === 0) {
+          el.classList.remove('active');
+          this.handlers.onTouchInput(item.key, false);
+        }
       };
 
       el.addEventListener('pointerdown', press);
       el.addEventListener('pointerup', release);
       el.addEventListener('pointercancel', release);
-      el.addEventListener('pointerleave', release);
+      el.addEventListener('lostpointercapture', release);
     }
   }
 
@@ -1100,8 +1117,12 @@ export class UIManager {
   }
 
   updateTouchVisibility(isPlaying = false) {
-    const isCoarse = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
-    this.touchControls.classList.toggle('hidden', !(isPlaying && isCoarse));
+    const hasTouch =
+      window.matchMedia('(pointer: coarse)').matches ||
+      window.matchMedia('(any-pointer: coarse)').matches ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+      window.innerWidth <= 900;
+    this.touchControls.classList.toggle('hidden', !(isPlaying && hasTouch));
   }
 
   setMuted(muted) {

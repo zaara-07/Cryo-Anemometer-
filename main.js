@@ -15,6 +15,7 @@ function init() {
   window.addEventListener('orientationchange', () => {
     setTimeout(() => game.resize(), 120);
   });
+  window.addEventListener('blur', () => game._clearInputs());
 
   game.startLoop();
 }
