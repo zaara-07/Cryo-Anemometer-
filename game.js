@@ -432,7 +432,10 @@ export class Game {
   }
 
   startLevel(index = 0) {
-    if (!this.progress.isUnlocked(index)) return;
+    if (index < 0 || index >= LEVEL_DEFINITIONS.length || !this.progress.isUnlocked(index)) {
+      this.audio.playError();
+      return false;
+    }
     this.storyTutorial.stop();
     this.audio.playClick();
     this.levelIndex = index;
@@ -656,12 +659,16 @@ export class Game {
   }
 
   _completeCurrentLevel() {
-    this.sectorsCleared = Math.max(this.sectorsCleared, this.levelIndex + 1);
     this.audio.updateWindIntensity(0, false);
 
     const { score, stars, starReason, breakdown } = this._computeScoreSummary();
 
-    this.progress.recordCompletion(this.levelIndex, score, stars);
+    this.progress.recordCompletion(this.levelIndex, score, stars, this.levelTime);
+    this.sectorsCleared = Math.max(
+      this.sectorsCleared,
+      this.progress.completedCount,
+      this.levelIndex + 1
+    );
     this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
 
     if (this.levelIndex + 1 >= LEVEL_DEFINITIONS.length) {
@@ -672,14 +679,19 @@ export class Game {
         stars,
         starReason,
         breakdown,
+        time: this.levelTime,
+        unlimitedTime: Boolean(this.level.unlimitedTime),
         sectorsCleared: this.sectorsCleared,
         totalSectors: LEVEL_DEFINITIONS.length,
         totalCoresCollected: this.totalCoresCollected,
       });
     } else {
       this.state = 'levelComplete';
+      const nextIndex = this.levelIndex + 1;
+      const unlockedNextLevelNum = this.progress.isUnlocked(nextIndex) ? nextIndex + 1 : null;
       this.ui.showScreen('levelComplete', {
         sectorName: this.level.name,
+        unlockedNextLevelNum,
         score,
         stars,
         starReason,
@@ -702,19 +714,29 @@ export class Game {
   }
 
   advanceLevel() {
-    this.audio.playClick();
-    if (this.levelIndex + 1 < LEVEL_DEFINITIONS.length) {
-      this.loadLevel(this.levelIndex + 1, false);
+    const nextIndex = this.levelIndex + 1;
+    if (nextIndex < LEVEL_DEFINITIONS.length) {
+      if (!this.progress.isUnlocked(nextIndex)) {
+        this.audio.playError();
+        return false;
+      }
+      this.audio.playClick();
+      this.loadLevel(nextIndex, false);
       this.state = 'playing';
       this.ui.showScreen('playing', this._playingScreenData());
       this._triggerLevelTransition(this.level.name);
+      return true;
     } else {
+      this.audio.playClick();
       this.state = 'victory';
       this.ui.showScreen('victory', {
+        time: this.levelTime,
+        unlimitedTime: Boolean(this.level && this.level.unlimitedTime),
         sectorsCleared: this.sectorsCleared,
         totalSectors: LEVEL_DEFINITIONS.length,
         totalCoresCollected: this.totalCoresCollected,
       });
+      return true;
     }
   }
 

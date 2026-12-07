@@ -301,7 +301,7 @@
 
         <!-- Level Complete Overlay -->
         <section id="screen-level-complete" class="overlay-card overlay-panel is-hidden">
-          <div class="badge">BEACON CALIBRATED</div>
+          <div id="complete-unlock-badge" class="badge">BEACON CALIBRATED</div>
           <h2 id="complete-title">Sector Complete</h2>
           <p id="complete-star-reason" class="subtitle"></p>
           <div class="stats-row">
@@ -328,8 +328,9 @@
           </div>
           <div id="complete-breakdown" class="score-breakdown"></div>
           <div class="actions">
-            <button id="btn-next-level" class="btn btn-primary" type="button">Next Sector</button>
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
             <button id="btn-replay-level" class="btn btn-secondary" type="button">Replay</button>
+            <button id="btn-complete-menu" class="btn btn-ghost" type="button">Main Menu</button>
           </div>
         </section>
 
@@ -346,6 +347,10 @@
             <div id="end-stars-box" class="stat-box">
               <span class="stat-label">RATING</span>
               <span id="end-stars" class="stat-value stars-value">☆☆☆</span>
+            </div>
+            <div id="end-time-box" class="stat-box">
+              <span class="stat-label">TIME</span>
+              <span id="end-time" class="stat-value">0.0s</span>
             </div>
             <div class="stat-box">
               <span class="stat-label">SECTORS</span>

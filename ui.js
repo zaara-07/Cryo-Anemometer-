@@ -670,20 +670,38 @@ export class ProgressStore {
     }
   }
 
+  get completedCount() {
+    return Object.values(this.data.levels).filter((r) => r && r.completed).length;
+  }
+
   isUnlocked(index) {
-    return index < this.data.unlockedCount;
+    return Number.isInteger(index) && index >= 0 && index < this.totalLevels && index < this.data.unlockedCount;
   }
 
   getLevelRecord(index) {
-    return this.data.levels[index] || { completed: false, bestScore: 0, stars: 0 };
+    return {
+      completed: false,
+      bestScore: 0,
+      stars: 0,
+      bestTime: null,
+      ...(this.data.levels[index] || {}),
+    };
   }
 
-  recordCompletion(index, score, stars) {
+  recordCompletion(index, score, stars, timeSeconds = null) {
     const prev = this.getLevelRecord(index);
+    const validTime = Number.isFinite(timeSeconds) && timeSeconds > 0 ? Number(timeSeconds.toFixed(1)) : null;
+    const bestTime = validTime === null
+      ? prev.bestTime
+      : prev.bestTime && prev.bestTime > 0
+        ? Math.min(prev.bestTime, validTime)
+        : validTime;
+
     this.data.levels[index] = {
       completed: true,
       bestScore: Math.max(prev.bestScore || 0, Math.round(score)),
       stars: Math.max(prev.stars || 0, Math.min(3, Math.round(stars))),
+      bestTime,
     };
     this.data.unlockedCount = Math.max(
       this.data.unlockedCount,
@@ -749,6 +767,7 @@ export class UIManager {
 
     this.levelGrid = document.getElementById('level-grid');
     this.pauseSectorName = document.getElementById('pause-sector-name');
+    this.completeUnlockBadge = document.getElementById('complete-unlock-badge');
     this.completeTitle = document.getElementById('complete-title');
     this.completeStarReason = document.getElementById('complete-star-reason');
     this.completeScore = document.getElementById('complete-score');
@@ -763,8 +782,10 @@ export class UIManager {
     this.endMessage = document.getElementById('end-message');
     this.endScoreBox = document.getElementById('end-score-box');
     this.endStarsBox = document.getElementById('end-stars-box');
+    this.endTimeBox = document.getElementById('end-time-box');
     this.endScore = document.getElementById('end-score');
     this.endStars = document.getElementById('end-stars');
+    this.endTime = document.getElementById('end-time');
     this.endSectors = document.getElementById('end-sectors');
     this.endCores = document.getElementById('end-cores');
     this.endBreakdown = document.getElementById('end-breakdown');
@@ -816,6 +837,7 @@ export class UIManager {
     document.getElementById('btn-quit-menu').addEventListener('click', () => this.handlers.onMainMenu());
     document.getElementById('btn-next-level').addEventListener('click', () => this.handlers.onNextLevel());
     document.getElementById('btn-replay-level').addEventListener('click', () => this.handlers.onRestartLevel());
+    document.getElementById('btn-complete-menu').addEventListener('click', () => this.handlers.onMainMenu());
     document.getElementById('btn-end-restart-level').addEventListener('click', () => this.handlers.onRestartLevel());
     document.getElementById('btn-retry-game').addEventListener('click', () => this.handlers.onRetryGame());
     document.getElementById('btn-end-menu').addEventListener('click', () => this.handlers.onMainMenu());
@@ -934,7 +956,10 @@ export class UIManager {
 
       const statusLabel = rec.completed ? 'Completed ✓' : unlocked ? 'Unlocked' : 'Locked 🔒';
       const statusClass = rec.completed ? 'status-done' : unlocked ? 'status-open' : 'status-locked';
-      const bestText = rec.bestScore > 0 ? `Best: ${rec.bestScore}` : 'Best: —';
+      const bestText = rec.bestScore > 0
+        ? (rec.bestTime > 0 ? `Best: ${rec.bestScore} · ${rec.bestTime.toFixed(1)}s` : `Best: ${rec.bestScore}`)
+        : 'Best: —';
+      const actionLabel = !unlocked ? 'Locked' : rec.completed ? 'Replay ▸' : 'Play ▸';
 
       btn.innerHTML = `
         <div class="level-card-top">
@@ -948,7 +973,7 @@ export class UIManager {
         </div>
         <div class="level-card-footer">
           <span>${bestText}</span>
-          <span>${unlocked ? 'Play ▸' : 'Locked'}</span>
+          <span>${actionLabel}</span>
         </div>
       `;
 
@@ -1068,6 +1093,11 @@ export class UIManager {
       this.pauseSectorName.textContent = data.sectorName || '';
       this._setPanelVisible(this.screens.paused, true);
     } else if (state === 'levelComplete') {
+      if (this.completeUnlockBadge) {
+        this.completeUnlockBadge.textContent = data.unlockedNextLevelNum
+          ? `LEVEL ${data.unlockedNextLevelNum} UNLOCKED`
+          : 'BEACON CALIBRATED';
+      }
       this.completeTitle.textContent = data.sectorName || 'Level Complete';
       if (this.completeStarReason) {
         this.completeStarReason.textContent = data.starReason || '';
@@ -1097,9 +1127,13 @@ export class UIManager {
           : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
       if (this.endScoreBox) this.endScoreBox.classList.toggle('hidden', !won);
       if (this.endStarsBox) this.endStarsBox.classList.toggle('hidden', !won);
+      if (this.endTimeBox) this.endTimeBox.classList.toggle('hidden', !won);
       if (won) {
         if (this.endScore) this.endScore.textContent = String(data.score ?? 0);
         if (this.endStars) this.endStars.textContent = formatStars(data.stars ?? 1);
+        if (this.endTime) {
+          this.endTime.textContent = data.unlimitedTime ? 'Unlimited' : `${(data.time ?? 0).toFixed(1)}s`;
+        }
         this._renderBreakdown(this.endBreakdown, data.breakdown);
       } else if (this.endBreakdown) {
         this.endBreakdown.innerHTML = '';
@@ -1108,9 +1142,11 @@ export class UIManager {
       this.endSectors.textContent = `${data.sectorsCleared} / ${data.totalSectors}`;
       this.endCores.textContent = String(data.totalCoresCollected);
       if (this.btnEndRestartLevel) {
-        this.btnEndRestartLevel.classList.toggle('hidden', won);
+        this.btnEndRestartLevel.textContent = won ? 'Replay Level' : 'Restart Level';
+        this.btnEndRestartLevel.classList.toggle('hidden', false);
       }
       if (this.btnRetryGame) {
+        this.btnRetryGame.textContent = 'Play From Level 1';
         this.btnRetryGame.classList.toggle('hidden', !won);
       }
       this._setPanelVisible(this.screens.end, true);
