@@ -76,14 +76,34 @@ export class ParticleSystem {
 }
 
 export class Platform {
-  constructor({ x, y, w, h, kind = 'solid' }) {
+  constructor({
+    x,
+    y,
+    w,
+    h,
+    kind = 'solid',
+    moveRangeX = 0,
+    moveRangeY = 0,
+    moveSpeed = 1.4,
+    movePhase = 0,
+  }) {
     this.x = x;
     this.y = y;
+    this.baseX = x;
+    this.baseY = y;
     this.w = w;
     this.h = h;
     this.kind = kind; // 'solid' | 'ice' | 'crumble'
     this.solid = true;
     this.friction = kind === 'ice' ? 0.18 : 1.0;
+
+    // Patrol motion state (used by moving brittle frost fractures)
+    this.moveRangeX = moveRangeX;
+    this.moveRangeY = moveRangeY;
+    this.moveSpeed = moveSpeed;
+    this.moveTime = movePhase;
+    this.dx = 0;
+    this.dy = 0;
 
     // Crumble state
     this.crumbleTimer = 0;
@@ -105,6 +125,19 @@ export class Platform {
   }
 
   update(dt) {
+    if (this.moveRangeX !== 0 || this.moveRangeY !== 0) {
+      const prevX = this.x;
+      const prevY = this.y;
+      this.moveTime += dt * this.moveSpeed;
+      this.x = this.baseX + Math.sin(this.moveTime) * this.moveRangeX;
+      this.y = this.baseY + (this.moveRangeY !== 0 ? Math.sin(this.moveTime * 0.9) * this.moveRangeY : 0);
+      this.dx = this.x - prevX;
+      this.dy = this.y - prevY;
+    } else {
+      this.dx = 0;
+      this.dy = 0;
+    }
+
     if (this.kind !== 'crumble') return;
     if (!this.solid) {
       this.respawnTimer -= dt;
@@ -119,9 +152,22 @@ export class Platform {
   }
 
   draw(ctx) {
+    if (this.moveRangeX !== 0 || this.moveRangeY !== 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.24)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(this.baseX - this.moveRangeX + this.w * 0.5, this.baseY - this.moveRangeY + this.h * 0.5);
+      ctx.lineTo(this.baseX + this.moveRangeX + this.w * 0.5, this.baseY + this.moveRangeY + this.h * 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     if (!this.solid) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
       ctx.setLineDash([5, 5]);
       ctx.strokeRect(this.x, this.y, this.w, this.h);
       ctx.restore();
@@ -174,14 +220,16 @@ export class Platform {
       }
     } else if (this.kind === 'crumble') {
       const ratio = 1 - this.crumbleTimer / 0.55;
-      ctx.fillStyle = `rgba(100, 116, 139, ${0.48 + 0.44 * ratio})`;
+      ctx.fillStyle = `rgba(56, 132, 178, ${0.42 + 0.42 * ratio})`;
       ctx.fillRect(this.x, this.y, this.w, this.h);
-      ctx.strokeStyle = this.crumbleTimer > 0 ? '#facc15' : '#94a3b8';
+      ctx.fillStyle = `rgba(224, 242, 254, ${0.35 + 0.3 * ratio})`;
+      ctx.fillRect(this.x, this.y, this.w, 3);
+      ctx.strokeStyle = this.crumbleTimer > 0 ? '#facc15' : '#7dd3fc';
       ctx.lineWidth = 1.6;
       ctx.strokeRect(this.x, this.y, this.w, this.h);
 
       // Fracture lines
-      ctx.strokeStyle = '#e2e8f0';
+      ctx.strokeStyle = this.crumbleTimer > 0 ? '#fef08a' : '#e0f2fe';
       ctx.beginPath();
       ctx.moveTo(this.x + this.w * 0.26, this.y);
       ctx.lineTo(this.x + this.w * 0.4, this.y + this.h * 0.65);
@@ -1351,33 +1399,51 @@ export class CryoLabBackdrop {
  * Players can avoid it by staying outside maxRadius or Cryo-Dashing through the wave.
  */
 export class EMPPulse {
-  constructor({ x, y, maxRadius = 88, period = 3.2, phase = 0 }) {
+  constructor({ x, y, maxRadius = 88, period = 3.2, phase = 0, warningDuration = 0.95 }) {
     this.x = x;
     this.y = y;
     this.maxRadius = maxRadius;
     this.period = period;
-    this.timer = phase;
+    this.timer = phase % period;
     this.pulseDuration = 0.55;
+    this.warningDuration = Math.min(warningDuration, Math.max(0.35, period - this.pulseDuration - 0.2));
     this.active = false;
+    this.isWarning = false;
+    this.justWarned = false;
+    this.justDischarged = false;
     this.disabled = false;
     this.currentRadius = 0;
   }
 
   update(dt) {
+    this.justWarned = false;
+    this.justDischarged = false;
     if (this.disabled) {
       this.active = false;
+      this.isWarning = false;
       this.currentRadius = 0;
       return;
     }
-    this.timer = (this.timer + dt) % this.period;
+
     const chargeTime = this.period - this.pulseDuration;
+    const warnStart = Math.max(0, chargeTime - this.warningDuration);
+    const prevTimer = this.timer;
+    const wasWarning = prevTimer >= warnStart && prevTimer < chargeTime;
+    const wasActive = prevTimer >= chargeTime;
+
+    this.timer = (this.timer + dt) % this.period;
+
     if (this.timer >= chargeTime) {
       this.active = true;
+      this.isWarning = false;
+      if (!wasActive) this.justDischarged = true;
       const t = (this.timer - chargeTime) / this.pulseDuration;
       this.currentRadius = t * this.maxRadius;
     } else {
       this.active = false;
       this.currentRadius = 0;
+      this.isWarning = this.timer >= warnStart;
+      if (this.isWarning && !wasWarning) this.justWarned = true;
     }
   }
 
@@ -1392,18 +1458,38 @@ export class EMPPulse {
   draw(ctx) {
     ctx.save();
     const chargeTime = this.period - this.pulseDuration;
+    const warnStart = Math.max(0, chargeTime - this.warningDuration);
     const chargeRatio = Math.min(1, this.timer / chargeTime);
 
     // Outer warning boundary
     ctx.strokeStyle = this.active
       ? 'rgba(244, 114, 182, 0.35)'
-      : `rgba(56, 189, 248, ${0.15 + 0.25 * chargeRatio})`;
+      : this.isWarning
+        ? 'rgba(251, 191, 36, 0.72)'
+        : `rgba(56, 189, 248, ${0.15 + 0.25 * chargeRatio})`;
     ctx.setLineDash([5, 5]);
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = this.isWarning ? 2.2 : 1.5;
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.maxRadius, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Pre-pulse contracting visual warning reticle
+    if (this.isWarning && !this.disabled) {
+      const warnProgress = clamp((this.timer - warnStart) / Math.max(0.01, this.warningDuration), 0, 1);
+      const shrinkR = lerp(this.maxRadius * 0.9, 14, warnProgress);
+      const blink = 0.55 + 0.45 * Math.sin(this.timer * 28);
+      ctx.strokeStyle = `rgba(251, 191, 36, ${0.5 + 0.45 * blink})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, shrinkR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = '700 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = blink > 0.5 ? '#fde047' : '#fb7185';
+      ctx.fillText('EMP WARNING!', this.x, this.y - 20);
+    }
 
     // Active EMP shockwave ring
     if (this.active) {
@@ -1423,7 +1509,7 @@ export class EMPPulse {
 
     // Emitter coil core
     ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = this.active ? '#f472b6' : '#38bdf8';
+    ctx.strokeStyle = this.active ? '#f472b6' : this.isWarning ? '#fbbf24' : '#38bdf8';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(this.x, this.y, 12, 0, Math.PI * 2);
@@ -1434,7 +1520,9 @@ export class EMPPulse {
       ? '#475569'
       : this.active
         ? '#f472b6'
-        : `rgba(94, 234, 212, ${0.35 + 0.65 * chargeRatio})`;
+        : this.isWarning
+          ? '#fbbf24'
+          : `rgba(94, 234, 212, ${0.35 + 0.65 * chargeRatio})`;
     ctx.beginPath();
     ctx.arc(this.x, this.y, 5 + chargeRatio * 3, 0, Math.PI * 2);
     ctx.fill();
@@ -1956,10 +2044,22 @@ export class CryoSwitch {
     this.active = active;
     this.targetEmpIndex = targetEmpIndex;
     this.leverPos = active ? 1 : 0;
+    this.lockoutTimer = 0;
+  }
+
+  isLocked() {
+    return this.lockoutTimer > 0;
+  }
+
+  lockOut(duration = 4.0) {
+    this.lockoutTimer = Math.max(this.lockoutTimer, duration);
+    this.active = false;
   }
 
   toggle() {
+    if (this.lockoutTimer > 0) return false;
     this.active = !this.active;
+    return true;
   }
 
   containsPoint(wx, wy) {
@@ -1978,20 +2078,26 @@ export class CryoSwitch {
   }
 
   update(dt) {
+    if (this.lockoutTimer > 0) {
+      this.lockoutTimer = Math.max(0, this.lockoutTimer - dt);
+    }
     this.leverPos = lerp(this.leverPos, this.active ? 1 : 0, clamp(12 * dt, 0, 1));
   }
 
   getStatusText() {
+    if (this.lockoutTimer > 0) {
+      return `${this.label} • EMP LOCKED (${this.lockoutTimer.toFixed(1)}s)`;
+    }
     return `${this.label} • ${this.active ? 'ON' : 'OFF'}`;
   }
 
   draw(ctx, { isNear = false, isHovered = false, isEngaged = false } = {}) {
     const cx = this.x + this.w * 0.5;
-    const cy = this.y + this.h * 0.5;
+    const locked = this.lockoutTimer > 0;
     ctx.save();
 
     if (isNear || isHovered || isEngaged) {
-      ctx.strokeStyle = isEngaged ? '#fbbf24' : '#5eead4';
+      ctx.strokeStyle = locked ? '#fb7185' : isEngaged ? '#fbbf24' : '#5eead4';
       ctx.lineWidth = 2;
       ctx.setLineDash([4, 4]);
       ctx.strokeRect(this.x - 6, this.y - 6, this.w + 12, this.h + 12);
@@ -1999,30 +2105,35 @@ export class CryoSwitch {
     }
 
     // Console base
-    ctx.fillStyle = '#0f2942';
-    ctx.strokeStyle = this.active ? '#5eead4' : '#64748b';
+    ctx.fillStyle = locked ? '#2a1220' : '#0f2942';
+    ctx.strokeStyle = locked ? '#fb7185' : this.active ? '#5eead4' : '#64748b';
     ctx.lineWidth = 2;
     ctx.fillRect(this.x, this.y + 12, this.w, this.h - 12);
     ctx.strokeRect(this.x, this.y + 12, this.w, this.h - 12);
 
     // Tilting switch lever
     const tilt = (this.leverPos - 0.5) * 0.9;
-    ctx.strokeStyle = '#e0f2fe';
+    ctx.strokeStyle = locked ? '#fca5a5' : '#e0f2fe';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(cx, this.y + 14);
     ctx.lineTo(cx + Math.sin(tilt) * 16, this.y + 14 - Math.cos(tilt) * 16);
     ctx.stroke();
 
-    ctx.fillStyle = this.active ? '#5eead4' : '#fb7185';
+    ctx.fillStyle = locked ? '#fb7185' : this.active ? '#5eead4' : '#fb7185';
     ctx.beginPath();
     ctx.arc(cx + Math.sin(tilt) * 16, this.y + 14 - Math.cos(tilt) * 16, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.active ? '#5eead4' : '#cbd5e1';
-    ctx.fillText(`${this.label} ${this.active ? 'ON' : 'OFF'}`, cx, this.y - 10);
+    if (locked) {
+      ctx.fillStyle = '#fb7185';
+      ctx.fillText(`LOCKED ${this.lockoutTimer.toFixed(1)}s`, cx, this.y - 10);
+    } else {
+      ctx.fillStyle = this.active ? '#5eead4' : '#cbd5e1';
+      ctx.fillText(`${this.label} ${this.active ? 'ON' : 'OFF'}`, cx, this.y - 10);
+    }
 
     ctx.restore();
   }

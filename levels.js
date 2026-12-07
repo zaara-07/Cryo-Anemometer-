@@ -84,64 +84,59 @@ export const LEVEL_DEFINITIONS = [
   },
   {
     name: 'Frost Fracture Challenge',
-    difficulty: 'Normal',
-    width: 1920,
+    difficulty: 'Medium',
+    environmentLabel: 'CRYOGENIC STORAGE VAULT',
+    hasHoldObjective: true,
+    requiredHoldSeconds: 5.0,
+    width: 1760,
     height: 540,
-    spawn: { x: 55, y: 410 },
-    ambientWind: { x: -45, y: 0 },
-    initialRuleId: 'odd',
-    requiredCores: 4,
-    checkpoints: [
-      { x: 880, y: 300, stage: 2, ruleId: 'mult3' },
-      { x: 1440, y: 290, stage: 3, ruleId: 'mult4' },
-    ],
+    spawn: { x: 52, y: 410 },
+    ambientWind: { x: -28, y: 0 },
+    initialRuleId: 'even',
+    requiredCores: 0,
+    checkpoints: [],
     platforms: [
-      { x: 0, y: 470, w: 280, h: 70, kind: 'solid' },
-      { x: 350, y: 420, w: 200, h: 22, kind: 'ice' },
-      { x: 620, y: 350, w: 160, h: 22, kind: 'crumble' },
-      { x: 860, y: 300, w: 220, h: 22, kind: 'ice' },
-      { x: 1160, y: 390, w: 180, h: 22, kind: 'solid' },
-      { x: 1410, y: 290, w: 170, h: 22, kind: 'crumble' },
-      { x: 1660, y: 360, w: 260, h: 180, kind: 'solid' },
+      { x: 0, y: 470, w: 360, h: 70, kind: 'solid' },
+      { x: 455, y: 425, w: 120, h: 20, kind: 'crumble', moveRangeX: 55, moveRangeY: 0, moveSpeed: 1.5, movePhase: 0 },
+      { x: 680, y: 390, w: 280, h: 24, kind: 'ice' },
+      { x: 820, y: 252, w: 120, h: 18, kind: 'crumble', moveRangeX: 110, moveRangeY: 14, moveSpeed: 1.85, movePhase: 0.7 },
+      { x: 1055, y: 335, w: 118, h: 20, kind: 'crumble', moveRangeX: 48, moveRangeY: 26, moveSpeed: 1.65, movePhase: 1.4 },
+      { x: 1280, y: 310, w: 480, h: 230, kind: 'solid' },
     ],
     windZones: [
-      { x: 560, y: 160, w: 110, h: 320, forceX: 220, forceY: -1650, controlledBy: { type: 'rotor', index: 0 } },
-      { x: 1330, y: 150, w: 120, h: 300, forceX: 120, forceY: -1820, controlledBy: { type: 'valve', index: 0 } },
+      { x: 580, y: 220, w: 80, h: 250, forceX: 25, forceY: -1350 },
+      { x: 1190, y: 170, w: 85, h: 270, forceX: 35, forceY: -1350 },
     ],
     rotors: [
-      { id: 'r2a', label: 'ROTOR-1', x: 175, y: 436, rotorAngle: 235, windDirection: 160, windStrength: 1.14, windResistance: 0.15 },
-      { id: 'r2b', label: 'ROTOR-2', x: 1190, y: 356, rotorAngle: 120, windDirection: 45, windStrength: 1.15, windResistance: 0.15 },
+      { id: 'r2a', label: 'ROTOR-1', x: 145, y: 436, rotorAngle: 255, windDirection: 175, windStrength: 1.15, windResistance: 0.15 },
+      { id: 'r2b', label: 'ROTOR-2', x: 775, y: 356, rotorAngle: 95, windDirection: 15, windStrength: 1.16, windResistance: 0.16 },
+      { id: 'r2c', label: 'ROTOR-3', x: 1415, y: 276, rotorAngle: 140, windDirection: 230, windStrength: 1.14, windResistance: 0.14 },
     ],
     valves: [
-      { id: 'v2a', label: 'VALVE-1', x: 380, y: 398, openness: 0.85 },
-      { id: 'v2b', label: 'VALVE-2', x: 1295, y: 368, openness: 0.85 },
+      { id: 'v2a', label: 'VALVE-1', x: 225, y: 448, openness: 0.42 },
+      { id: 'v2b', label: 'VALVE-2', x: 845, y: 368, openness: 0.38 },
+      { id: 'v2c', label: 'VALVE-3', x: 1505, y: 288, openness: 0.35 },
     ],
     towers: [
-      { id: 't2a', label: 'TOWER-1', x: 230, y: 378, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
-      { id: 't2b', label: 'TOWER-2', x: 1695, y: 268, rotorIndex: 1, valveIndex: 1, targetMin: 58, targetMax: 80 },
+      { id: 't2a', label: 'TOWER-1', x: 298, y: 378, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
+      { id: 't2b', label: 'TOWER-2', x: 908, y: 298, rotorIndex: 1, valveIndex: 1, targetMin: 58, targetMax: 80 },
+      { id: 't2c', label: 'TOWER-3', x: 1610, y: 218, rotorIndex: 2, valveIndex: 2, targetMin: 60, targetMax: 82 },
     ],
-    switches: [],
-    spikes: [
-      { x: 430, y: 400, w: 42, h: 20, orientation: 'up' },
-      { x: 950, y: 280, w: 42, h: 20, orientation: 'up' },
-      { x: 1230, y: 370, w: 42, h: 20, orientation: 'up' },
+    switches: [
+      { id: 's2a', label: 'SHIELD-1', x: 705, y: 356, active: false, targetEmpIndex: 0 },
+      { id: 's2b', label: 'SHIELD-2', x: 1320, y: 276, active: false, targetEmpIndex: 1 },
     ],
+    spikes: [],
     anemometers: [
-      { x: 1100, y: 220, radius: 52, armCount: 3, angularSpeed: 1.9 },
+      { x: 640, y: 215, radius: 44, armCount: 3, angularSpeed: 1.8 },
+      { x: 1215, y: 185, radius: 46, armCount: 3, angularSpeed: -2.0 },
     ],
-    emps: [],
-    cores: [
-      { x: 455, y: 355, value: 3 },
-      { x: 520, y: 355, value: 6 },
-      { x: 700, y: 305, value: 9 },
-      { x: 970, y: 230, value: 6 },
-      { x: 1220, y: 345, value: 10 },
-      { x: 1320, y: 320, value: 12 },
-      { x: 1500, y: 245, value: 8 },
-      { x: 1665, y: 315, value: 14 },
-      { x: 1755, y: 315, value: 16 },
+    emps: [
+      { x: 640, y: 315, maxRadius: 115, period: 5.2, phase: 1.2, warningDuration: 1.0 },
+      { x: 1245, y: 245, maxRadius: 120, period: 5.8, phase: 3.1, warningDuration: 1.0 },
     ],
-    goal: { x: 1790, y: 286 },
+    cores: [],
+    goal: null,
   },
   {
     name: 'The Frozen Wind Tunnel',
@@ -945,6 +940,8 @@ export class Level {
     this.name = `Level ${index + 1}: ${def.name}`;
     this.isTutorialGrid = false;
     this.isTrainingRoom = Boolean(def.isTrainingRoom);
+    this.hasHoldObjective = Boolean(def.isTrainingRoom || def.hasHoldObjective);
+    this.environmentLabel = def.environmentLabel || (def.isTrainingRoom ? 'TRAINING ROOM' : 'CRYO FACILITY');
     this.requiredHoldSeconds = def.requiredHoldSeconds ?? 3.0;
     this.stabilityTimer = 0;
     this.width = def.width;
@@ -1016,12 +1013,16 @@ export class Level {
   }
 
   get isBeaconUnlocked() {
-    if (this.isTrainingRoom) return false;
+    if (this.hasHoldObjective) return false;
     return this.collectedCores >= this.totalCores && this.areTowersBalanced;
   }
 
+  get isHoldComplete() {
+    return this.hasHoldObjective && this.stabilityTimer >= this.requiredHoldSeconds;
+  }
+
   get isTrainingComplete() {
-    return this.isTrainingRoom && this.stabilityTimer >= this.requiredHoldSeconds;
+    return this.isHoldComplete;
   }
 
   getTrainingTutorialStep() {
@@ -1064,7 +1065,7 @@ export class Level {
       t.update(dt, rotor, valve);
     }
 
-    if (this.isTrainingRoom) {
+    if (this.hasHoldObjective) {
       if (this.areTowersBalanced) {
         this.stabilityTimer = Math.min(this.requiredHoldSeconds, this.stabilityTimer + dt);
       } else {
@@ -1134,9 +1135,88 @@ export class Level {
         this.totalTowers
       );
     }
+  }
+
+  drawScreenOverlay(ctx) {
     if (this.isTrainingRoom) {
       this._drawTrainingOverlay(ctx);
+    } else if (this.hasHoldObjective) {
+      this._drawVaultObjectiveOverlay(ctx);
     }
+  }
+
+  _drawVaultObjectiveOverlay(ctx) {
+    const holdRatio = clamp(this.stabilityTimer / this.requiredHoldSeconds, 0, 1);
+    const anyEmpWarning = this.emps.some((e) => !e.disabled && e.isWarning);
+    const anyLockedSwitch = this.switches.some((s) => s.lockoutTimer > 0);
+
+    ctx.save();
+
+    // Objective & Vault hazard banner (top-left, screen space so it stays readable while scrolling)
+    ctx.fillStyle = 'rgba(6, 20, 36, 0.9)';
+    ctx.strokeStyle = anyEmpWarning
+      ? '#fbbf24'
+      : anyLockedSwitch
+        ? '#fb7185'
+        : this.areTowersBalanced
+          ? '#22c55e'
+          : 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(24, 18, 490, 74, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5eead4';
+    ctx.font = '700 10px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${this.environmentLabel} • DIFFICULTY: MEDIUM`, 38, 36);
+
+    ctx.fillStyle = anyEmpWarning ? '#fde047' : anyLockedSwitch ? '#fda4af' : '#e0f2fe';
+    ctx.font = '800 12px monospace';
+    const statusHeadline = anyEmpWarning
+      ? 'WARNING: EMP PULSE CHARGING — DASH OR SHIELD!'
+      : anyLockedSwitch
+        ? 'EMP SURGE: LAST USED SWITCH TEMPORARILY LOCKED'
+        : 'BALANCE ALL 3 WIND TOWERS WHILE DODGING FROST FRACTURES';
+    ctx.fillText(statusHeadline, 38, 56);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 11px "Segoe UI", sans-serif';
+    ctx.fillText('Move across brittle moving fractures & balance ROTOR/VALVE 1–3. Switches pause nearby EMPs.', 38, 76);
+
+    // 5-Second Continuous Hold Meter (top-right, screen space)
+    ctx.fillStyle = 'rgba(6, 20, 36, 0.9)';
+    ctx.strokeStyle = this.areTowersBalanced ? '#22c55e' : 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(540, 18, 396, 68, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 10px monospace';
+    ctx.fillText(`ALL TOWERS GREEN HOLD (${this.balancedTowers}/${this.totalTowers}):`, 556, 38);
+
+    ctx.fillStyle = this.areTowersBalanced ? '#4ade80' : '#38bdf8';
+    ctx.font = '800 13px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${this.stabilityTimer.toFixed(1)}s / ${this.requiredHoldSeconds.toFixed(1)}s`, 920, 38);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(556, 50, 364, 16, 8);
+    ctx.fill();
+
+    if (holdRatio > 0) {
+      ctx.fillStyle = holdRatio >= 1 ? '#22c55e' : '#5eead4';
+      ctx.beginPath();
+      ctx.roundRect(556, 50, Math.max(12, 364 * holdRatio), 16, 8);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   _drawTrainingOverlay(ctx) {

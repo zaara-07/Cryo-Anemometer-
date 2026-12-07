@@ -176,6 +176,11 @@ export class PhysicsEngine {
    * Integrates velocity and resolves axis-separated AABB collisions against solid platforms.
    */
   integrateAndCollide(body, dt, platforms, windVector = { x: 0, y: 0 }) {
+    if (body.standingPlatform && body.standingPlatform.solid) {
+      body.x += body.standingPlatform.dx || 0;
+      body.y += body.standingPlatform.dy || 0;
+    }
+
     if (!body.isDashing) {
       body.vy += (this.gravity + windVector.y) * dt;
       body.vx += windVector.x * dt;
@@ -202,6 +207,7 @@ export class PhysicsEngine {
     // Vertical step
     body.y += body.vy * dt;
     body.onGround = false;
+    body.standingPlatform = null;
     body.surfaceFriction = 1;
 
     for (const plat of platforms) {
@@ -211,6 +217,7 @@ export class PhysicsEngine {
           body.y = plat.y - body.h;
           body.vy = 0;
           body.onGround = true;
+          body.standingPlatform = plat;
           body.surfaceFriction = plat.friction ?? 1;
           if (typeof plat.onStepped === 'function') {
             plat.onStepped(dt);

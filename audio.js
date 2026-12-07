@@ -232,6 +232,23 @@ export class AudioManager {
     this._playNoiseBurst({ duration: 0.2, freq: 450, gain: 0.28, filterType: 'lowpass' });
   }
 
+  playLocked() {
+    this.unlock();
+    this._playTone({ type: 'square', startFreq: 210, endFreq: 150, duration: 0.1, gain: 0.15 });
+  }
+
+  playEmpWarning() {
+    this.unlock();
+    this._playTone({ type: 'sine', startFreq: 880, endFreq: 640, duration: 0.12, gain: 0.18 });
+    this._playTone({ type: 'sine', startFreq: 880, endFreq: 640, duration: 0.12, gain: 0.18, delay: 0.16 });
+  }
+
+  playEmpDischarge() {
+    this.unlock();
+    this._playTone({ type: 'sawtooth', startFreq: 340, endFreq: 75, duration: 0.28, gain: 0.24 });
+    this._playNoiseBurst({ duration: 0.22, freq: 1350, gain: 0.22, filterType: 'bandpass' });
+  }
+
   playLevelComplete() {
     this.unlock();
     const notes = [523.25, 659.25, 783.99, 1046.5];

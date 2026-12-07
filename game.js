@@ -236,13 +236,7 @@ export class Game {
 
       this.selectedEquipment = hit;
       if (hit.kind === 'switch') {
-        hit.toggle();
-        this.audio.playCollect();
-        this.particles.emit(hit.x + hit.w * 0.5, hit.y + 12, 10, {
-          color: hit.active ? '#5eead4' : '#fb7185',
-          speedMin: 40,
-          speedMax: 120,
-        });
+        this._toggleSwitch(hit);
       } else if (hit.kind === 'rotor') {
         const clickSide = world.x < hit.x ? -0.25 : 0.25;
         hit.rotateBy(clickSide);
@@ -422,6 +416,7 @@ export class Game {
     this.ui.showScreen('playing', {
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
+      hideRuleAndCores: Boolean(this.level.hasHoldObjective),
     });
   }
 
@@ -444,6 +439,7 @@ export class Game {
     this.gridSuccessPending = false;
     this.selectedEquipment = this.level.interactables[0] || null;
     this.engagedEquipment = null;
+    this.lastUsedSwitch = null;
     this.dragTarget = null;
     this.ruleTransitionTimer = 0;
     this.ruleFeedbackTimer = 0;
@@ -453,7 +449,7 @@ export class Game {
     this.camera.x = 0;
     this.camera.y = 0;
     this.ui.hideRuleChangeBanner();
-    if (!this.level.isTrainingRoom) {
+    if (!this.level.hasHoldObjective) {
       this._applyRuleChange(this.level.activeRule.id, this.level.stage, false);
     }
     this._syncHUD();
@@ -579,8 +575,8 @@ export class Game {
         sectorName: this.level.name,
         score,
         stars,
-        cores: this.level.isTrainingRoom ? this.level.balancedTowers : this.level.collectedCores,
-        totalCores: this.level.isTrainingRoom ? this.level.totalTowers : this.level.totalCores,
+        cores: this.level.hasHoldObjective ? this.level.balancedTowers : this.level.collectedCores,
+        totalCores: this.level.hasHoldObjective ? this.level.totalTowers : this.level.totalCores,
         time: this.levelTime,
         unlimitedTime: Boolean(this.level.unlimitedTime),
         peakWind: this.level.isTutorialGrid ? 100 : this.level.averageWindPercent,
@@ -595,6 +591,7 @@ export class Game {
     this.ui.showScreen('playing', {
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
+      hideRuleAndCores: Boolean(this.level.hasHoldObjective),
     });
   }
 
@@ -606,6 +603,7 @@ export class Game {
       this.ui.showScreen('playing', {
         isTutorialGrid: Boolean(this.level.isTutorialGrid),
         isTrainingRoom: Boolean(this.level.isTrainingRoom),
+        hideRuleAndCores: Boolean(this.level.hasHoldObjective),
       });
     } else {
       this.state = 'victory';
@@ -661,6 +659,7 @@ export class Game {
     this.ui.showScreen('playing', {
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
+      hideRuleAndCores: Boolean(this.level.hasHoldObjective),
     });
   }
 
@@ -714,6 +713,29 @@ export class Game {
     }
   }
 
+  _toggleSwitch(sw) {
+    if (!sw.toggle()) {
+      this.audio.playLocked();
+      this.ruleFeedbackTimer = 1.8;
+      this.ruleFeedbackText = `${sw.label} LOCKED BY EMP (${sw.lockoutTimer.toFixed(1)}s)`;
+      this.particles.emit(sw.x + sw.w * 0.5, sw.y + 12, 8, {
+        color: '#fb7185',
+        speedMin: 40,
+        speedMax: 110,
+      });
+      return false;
+    }
+
+    this.lastUsedSwitch = sw;
+    this.audio.playCollect();
+    this.particles.emit(sw.x + sw.w * 0.5, sw.y + 12, 10, {
+      color: sw.active ? '#5eead4' : '#fb7185',
+      speedMin: 40,
+      speedMax: 120,
+    });
+    return true;
+  }
+
   interactWithEquipment(allowPassThroughJump = false) {
     if (this.state !== 'playing') return false;
 
@@ -728,13 +750,7 @@ export class Game {
 
     this.selectedEquipment = target;
     if (target.kind === 'switch') {
-      target.toggle();
-      this.audio.playCollect();
-      this.particles.emit(target.x + target.w * 0.5, target.y + 12, 10, {
-        color: target.active ? '#5eead4' : '#fb7185',
-        speedMin: 40,
-        speedMax: 120,
-      });
+      this._toggleSwitch(target);
       return true;
     }
 
@@ -839,6 +855,36 @@ export class Game {
       this.ui.updateRuleBannerProgress(this.ruleTransitionTimer / this.ruleTransitionDuration);
       if (this.level.isTutorialGrid) {
         this.level.update(dt);
+
+    // Handle EMP pre-pulse warnings, discharges, and temporary lockout of the most recently used switch
+    for (const emp of this.level.emps) {
+      if (emp.justWarned) {
+        this.audio.playEmpWarning();
+        if (this.ruleFeedbackTimer <= 0.4) {
+          this.ruleFeedbackTimer = 1.1;
+          this.ruleFeedbackText = 'EMP WARNING: PULSE CHARGING!';
+        }
+      }
+      if (emp.justDischarged) {
+        this.audio.playEmpDischarge();
+        this.particles.emit(emp.x, emp.y, 16, {
+          color: '#f472b6',
+          speedMin: 60,
+          speedMax: 180,
+          gravity: 0,
+        });
+        if (this.lastUsedSwitch) {
+          this.lastUsedSwitch.lockOut(4.0);
+          this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
+            color: '#fb7185',
+            speedMin: 50,
+            speedMax: 150,
+          });
+          this.ruleFeedbackTimer = 2.2;
+          this.ruleFeedbackText = `EMP SURGE: ${this.lastUsedSwitch.label} DISABLED FOR 4.0s!`;
+        }
+      }
+    }
       } else {
         for (const cp of this.level.checkpoints) cp.update(dt);
         for (const core of this.level.cores) core.update(dt);
@@ -856,6 +902,36 @@ export class Game {
       this.levelTime += dt;
       this.facilityBackdrop.update(dt);
       this.level.update(dt);
+
+    // Handle EMP pre-pulse warnings, discharges, and temporary lockout of the most recently used switch
+    for (const emp of this.level.emps) {
+      if (emp.justWarned) {
+        this.audio.playEmpWarning();
+        if (this.ruleFeedbackTimer <= 0.4) {
+          this.ruleFeedbackTimer = 1.1;
+          this.ruleFeedbackText = 'EMP WARNING: PULSE CHARGING!';
+        }
+      }
+      if (emp.justDischarged) {
+        this.audio.playEmpDischarge();
+        this.particles.emit(emp.x, emp.y, 16, {
+          color: '#f472b6',
+          speedMin: 60,
+          speedMax: 180,
+          gravity: 0,
+        });
+        if (this.lastUsedSwitch) {
+          this.lastUsedSwitch.lockOut(4.0);
+          this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
+            color: '#fb7185',
+            speedMin: 50,
+            speedMax: 150,
+          });
+          this.ruleFeedbackTimer = 2.2;
+          this.ruleFeedbackText = `EMP SURGE: ${this.lastUsedSwitch.label} DISABLED FOR 4.0s!`;
+        }
+      }
+    }
       this.particles.update(dt);
       this._syncHUD();
 
@@ -870,6 +946,36 @@ export class Game {
     this.facilityBackdrop.update(dt);
     this._updateEquipmentInteraction(dt);
     this.level.update(dt);
+
+    // Handle EMP pre-pulse warnings, discharges, and temporary lockout of the most recently used switch
+    for (const emp of this.level.emps) {
+      if (emp.justWarned) {
+        this.audio.playEmpWarning();
+        if (this.ruleFeedbackTimer <= 0.4) {
+          this.ruleFeedbackTimer = 1.1;
+          this.ruleFeedbackText = 'EMP WARNING: PULSE CHARGING!';
+        }
+      }
+      if (emp.justDischarged) {
+        this.audio.playEmpDischarge();
+        this.particles.emit(emp.x, emp.y, 16, {
+          color: '#f472b6',
+          speedMin: 60,
+          speedMax: 180,
+          gravity: 0,
+        });
+        if (this.lastUsedSwitch) {
+          this.lastUsedSwitch.lockOut(4.0);
+          this.particles.emit(this.lastUsedSwitch.x + this.lastUsedSwitch.w * 0.5, this.lastUsedSwitch.y + 14, 14, {
+            color: '#fb7185',
+            speedMin: 50,
+            speedMax: 150,
+          });
+          this.ruleFeedbackTimer = 2.2;
+          this.ruleFeedbackText = `EMP SURGE: ${this.lastUsedSwitch.label} DISABLED FOR 4.0s!`;
+        }
+      }
+    }
 
     const playerInput = this.engagedEquipment
       ? { left: false, right: false, jump: false, dash: false, jumpPressed: false, dashPressed: false }
@@ -938,8 +1044,8 @@ export class Game {
       this._handleDamage(true);
     }
 
-    // Check Training Room completion (both towers balanced for 3 continuous seconds)
-    if (this.state === 'playing' && this.level.isTrainingComplete) {
+    // Check continuous wind-tower hold completion (Level 1: 3s, Level 2: 5s)
+    if (this.state === 'playing' && this.level.isHoldComplete) {
       for (const t of this.level.towers) {
         this.particles.emit(t.x + t.w * 0.5, t.y + 20, 20, {
           color: '#22c55e',
@@ -1106,6 +1212,10 @@ export class Game {
     }
 
     ctx.restore();
+
+    if (this.level.drawScreenOverlay) {
+      this.level.drawScreenOverlay(ctx);
+    }
 
     // Subtle sector label & wrong-tile reminder in bottom-left of canvas
     if (this.state === 'playing') {

@@ -961,12 +961,13 @@ export class UIManager {
     this.activeMenuSubscreen = null;
 
     const playingOrPaused = state !== 'start' && state !== 'story';
+    const hideRuleAndCores = Boolean(data.hideRuleAndCores ?? data.isTrainingRoom);
     this.hud.classList.toggle('hidden', !playingOrPaused);
     if (this.hudRulePill) {
-      this.hudRulePill.classList.toggle('hidden', Boolean(data.isTrainingRoom));
+      this.hudRulePill.classList.toggle('hidden', hideRuleAndCores);
     }
     if (this.hudCoresPill) {
-      this.hudCoresPill.classList.toggle('hidden', Boolean(data.isTrainingRoom));
+      this.hudCoresPill.classList.toggle('hidden', hideRuleAndCores);
     }
     this.interactionBar.classList.toggle('hidden', state !== 'playing' || Boolean(data.isTutorialGrid));
     this.updateTouchVisibility(state === 'playing');
