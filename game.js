@@ -21,7 +21,7 @@ export class Game {
     this.progress = new ProgressStore(LEVEL_DEFINITIONS.length);
 
     this.state = 'start'; // 'start' | 'story' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
-    this.hasSeenIntro = false;
+    this.hasSeenIntro = this.progress.completedCount > 0 || this.progress.data.unlockedCount > 1;
     this.levelIndex = 0;
     this.level = createLevel(0);
     this.player = new Player(this.level.spawn?.x ?? 80, this.level.spawn?.y ?? 400);
@@ -92,7 +92,14 @@ export class Game {
     this.dragLastWorld = null;
 
     this.ui = new UIManager({
-      onStart: () => (this.hasSeenIntro ? this.startLevel(0) : this.openStoryIntro()),
+      onStart: () => {
+        if (!this.hasSeenIntro) {
+          this.openStoryIntro();
+          return;
+        }
+        const resumeIdx = Math.min(LEVEL_DEFINITIONS.length - 1, Math.max(0, (this.progress.data.unlockedCount || 1) - 1));
+        this.startLevel(resumeIdx);
+      },
       onOpenStory: () => this.openStoryIntro(),
       onSelectLevel: (idx) => this.startLevel(idx),
       onMenuNavigate: () => this.audio.playClick(),
