@@ -10,7 +10,7 @@ const SFX_MUTE_KEY = 'cryo_anemometer_sfx_muted';
 const MUSIC_VOL_KEY = 'cryo_anemometer_music_vol';
 const SFX_VOL_KEY = 'cryo_anemometer_sfx_vol';
 
-export class AudioManager {
+class AudioManager {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
@@ -77,27 +77,31 @@ export class AudioManager {
    * Lazily initializes or resumes the AudioContext on a user gesture.
    */
   unlock() {
-    if (!this._initialized) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
+    try {
+      if (!this._initialized) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
 
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.musicGain = this.ctx.createGain();
-      this.sfxGain = this.ctx.createGain();
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.musicGain = this.ctx.createGain();
+        this.sfxGain = this.ctx.createGain();
 
-      this.musicGain.connect(this.masterGain);
-      this.sfxGain.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
-      this._syncGainNodes();
+        this.musicGain.connect(this.masterGain);
+        this.sfxGain.connect(this.masterGain);
+        this.masterGain.connect(this.ctx.destination);
+        this._syncGainNodes();
 
-      this._setupAmbientWind();
-      this._startMusicLoop();
-      this._initialized = true;
-    }
+        this._setupAmbientWind();
+        this._startMusicLoop();
+        this._initialized = true;
+      }
 
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Ignore Web Audio initialization errors so gameplay continues cleanly
     }
   }
 

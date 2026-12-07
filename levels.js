@@ -1,26 +1,3 @@
-import {
-  AnemometerTower,
-  BeaconGoal,
-  CentralPowerCore,
-  CryoCore,
-  CryoSpike,
-  CryoSwitch,
-  CupRotor,
-  EMPPulse,
-  EnergyRechargePoint,
-  FrostValve,
-  MovingWindBarrier,
-  ObstacleManager,
-  Platform,
-  RotatingAirVent,
-  RotatingAnemometer,
-  RuleCheckpoint,
-  WindPathway,
-  WindZone,
-  createObstacle,
-} from './obstacles.js';
-import { clamp, getArithmeticRule, lerp } from './physics.js';
-
 const DEFAULT_GRID_LAYOUT = [
   [8, 5, 10, 12, 'EXIT'],
   [3, 4, 10, 6, 8],
@@ -50,7 +27,7 @@ const TUTORIAL_STAGE_META = {
   },
 };
 
-export const LEVEL_DEFINITIONS = [
+const LEVEL_DEFINITIONS = [
   {
     name: 'Basic Wind Control',
     difficulty: 'Easy',
@@ -647,7 +624,7 @@ export const LEVEL_DEFINITIONS = [
  * Verifies that a 5x5 tutorial layout has a valid sequential path across all 3 stages:
  * START(4,0) ->[even] CP2(3,1) ->[odd] CP3(2,3) ->[mult3] EXIT(0,4).
  */
-export function validateTutorialBoard(layout) {
+function validateTutorialBoard(layout) {
   if (!Array.isArray(layout) || layout.length !== 5 || layout.some((r) => !Array.isArray(r) || r.length !== 5)) {
     return false;
   }
@@ -689,7 +666,7 @@ export function validateTutorialBoard(layout) {
   );
 }
 
-export class TutorialGridLevel {
+class TutorialGridLevel {
   constructor(def, index = 0) {
     this.index = index;
     this.name = `Level ${index + 1}: ${def.name}`;
@@ -1217,7 +1194,7 @@ export class TutorialGridLevel {
   }
 }
 
-export class Level {
+class Level {
   constructor(def, index) {
     this.index = index;
     this.name = `Level ${index + 1}: ${def.name}`;
@@ -2088,7 +2065,7 @@ export class Level {
   }
 }
 
-export function createLevel(index) {
+function createLevel(index) {
   const safeIndex = Math.max(0, Math.min(LEVEL_DEFINITIONS.length - 1, index));
   const def = LEVEL_DEFINITIONS[safeIndex];
   if (def.isTutorialGrid) {

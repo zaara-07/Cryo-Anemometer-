@@ -1,7 +1,7 @@
 /**
  * Interactive Story Introduction & 5-step Cryo-Lab Tutorial simulation.
  */
-export class StoryTutorialController {
+class StoryTutorialController {
   constructor({ audio, onComplete }) {
     this.audio = audio;
     this.onComplete = onComplete;
@@ -630,7 +630,7 @@ export class StoryTutorialController {
 
 const PROGRESS_STORAGE_KEY = 'cryo_anemometer_progress_v1';
 
-export const formatStars = (stars = 0) => {
+const formatStars = (stars = 0) => {
   const s = Math.max(0, Math.min(3, Math.round(stars)));
   return '★'.repeat(s) + '☆'.repeat(3 - s);
 };
@@ -638,7 +638,7 @@ export const formatStars = (stars = 0) => {
 /**
  * Persists level unlock state, completion status, best score, and star ratings in localStorage.
  */
-export class ProgressStore {
+class ProgressStore {
   constructor(totalLevels = 5) {
     this.totalLevels = totalLevels;
     this.data = this._load();
@@ -752,7 +752,7 @@ export class ProgressStore {
  * DOM HUD, animated menu transitions, sub-screens, and responsive touch bindings.
  */
 
-export class UIManager {
+class UIManager {
   constructor(handlers) {
     this.handlers = handlers;
 

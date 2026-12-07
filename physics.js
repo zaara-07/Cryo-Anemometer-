@@ -2,11 +2,27 @@
  * Reusable 2D physics, collision, and wind-field simulation utilities.
  */
 
-export const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
+    const r = Math.max(0, Math.min(Array.isArray(radii) ? radii[0] || 0 : radii, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r);
+    this.lineTo(x + w, y + h - r);
+    this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    this.lineTo(x + r, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r);
+    this.lineTo(x, y + r);
+    this.quadraticCurveTo(x, y, x + r, y);
+    this.closePath();
+  };
+}
 
-export const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 
-export const normalizeAngleDeg = (deg) => ((deg % 360) + 360) % 360;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const normalizeAngleDeg = (deg) => ((deg % 360) + 360) % 360;
 
 const isPrime = (n) => {
   if (n < 2) return false;
@@ -16,7 +32,7 @@ const isPrime = (n) => {
   return true;
 };
 
-export const ARITHMETIC_RULES = {
+const ARITHMETIC_RULES = {
   even: {
     id: 'even',
     title: 'Select even numbers',
@@ -61,14 +77,14 @@ export const ARITHMETIC_RULES = {
   },
 };
 
-export function getArithmeticRule(ruleId) {
+function getArithmeticRule(ruleId) {
   return ARITHMETIC_RULES[ruleId] || ARITHMETIC_RULES.even;
 }
 
 /**
  * Deterministic level score, factor breakdown, and 1-3 star rating calculation.
  */
-export function calculateLevelScore({
+function calculateLevelScore({
   isTrainingRoom = false,
   isTutorialGrid = false,
   requiresCoreActivation = false,
@@ -178,7 +194,7 @@ export function calculateLevelScore({
 /**
  * Deterministic wind-speed calculation for a cup rotor connected to an anemometer tower.
  */
-export function calculateWindSystem({
+function calculateWindSystem({
   rotorAngle = 0,
   windDirection = 0,
   windStrength = 1,
@@ -196,13 +212,13 @@ export function calculateWindSystem({
   return { alignment, windRatio, windPercent };
 }
 
-export const rectIntersects = (a, b) =>
+const rectIntersects = (a, b) =>
   a.x < b.x + b.w &&
   a.x + a.w > b.x &&
   a.y < b.y + b.h &&
   a.y + a.h > b.y;
 
-export const circleIntersectsRect = (cx, cy, r, rect) => {
+const circleIntersectsRect = (cx, cy, r, rect) => {
   const closestX = clamp(cx, rect.x, rect.x + rect.w);
   const closestY = clamp(cy, rect.y, rect.y + rect.h);
   const dx = cx - closestX;
@@ -213,7 +229,7 @@ export const circleIntersectsRect = (cx, cy, r, rect) => {
 /**
  * Distance from a point to a line segment (used for spinning anemometer arms).
  */
-export const pointToSegmentDistance = (px, py, x1, y1, x2, y2) => {
+const pointToSegmentDistance = (px, py, x1, y1, x2, y2) => {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const lenSq = dx * dx + dy * dy;
@@ -224,7 +240,7 @@ export const pointToSegmentDistance = (px, py, x1, y1, x2, y2) => {
   return Math.hypot(px - projX, py - projY);
 };
 
-export class PhysicsEngine {
+class PhysicsEngine {
   constructor(config = {}) {
     this.gravity = config.gravity ?? 1280;
     this.maxFallSpeed = config.maxFallSpeed ?? 780;

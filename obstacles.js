@@ -1,13 +1,4 @@
-import {
-  calculateWindSystem,
-  clamp,
-  lerp,
-  normalizeAngleDeg,
-  pointToSegmentDistance,
-  rectIntersects,
-} from './physics.js';
-
-export class ParticleSystem {
+class ParticleSystem {
   constructor(maxParticles = 180) {
     this.particles = [];
     this.maxParticles = maxParticles;
@@ -83,7 +74,7 @@ export class ParticleSystem {
  * Base class for all reusable obstacles in Cryo Anemometer.
  * Defines shared collision, pre-activation warning state, and knockback contracts.
  */
-export class Obstacle {
+class Obstacle {
   constructor({ id = null, label = '', type = 'obstacle', x = 0, y = 0, w = 0, h = 0 } = {}) {
     this.id = id;
     this.label = label;
@@ -124,7 +115,7 @@ export class Obstacle {
   draw(_ctx) {}
 }
 
-export class Platform extends Obstacle {
+class Platform extends Obstacle {
   constructor({
     x,
     y,
@@ -350,7 +341,7 @@ export class Platform extends Obstacle {
   }
 }
 
-export class WindZone extends Obstacle {
+class WindZone extends Obstacle {
   constructor({
     x,
     y,
@@ -538,7 +529,7 @@ export class WindZone extends Obstacle {
   }
 }
 
-export class CryoSpike extends Obstacle {
+class CryoSpike extends Obstacle {
   constructor({ x, y, w = 28, h = 22, orientation = 'up' }) {
     super({ type: 'spike', x, y, w, h });
     this.orientation = orientation;
@@ -605,7 +596,7 @@ export class CryoSpike extends Obstacle {
   }
 }
 
-export class RotatingAnemometer extends Obstacle {
+class RotatingAnemometer extends Obstacle {
   constructor({
     x,
     y,
@@ -746,7 +737,7 @@ export class RotatingAnemometer extends Obstacle {
   }
 }
 
-export class CryoCore {
+class CryoCore {
   constructor({ x, y, value = 2 }) {
     this.x = x;
     this.y = y;
@@ -857,7 +848,7 @@ export class CryoCore {
 /**
  * Predefined arithmetic rule checkpoint gate inside a sector.
  */
-export class RuleCheckpoint {
+class RuleCheckpoint {
   constructor({ x, y, stage = 2, ruleId = 'odd' }) {
     this.x = x;
     this.y = y;
@@ -895,7 +886,7 @@ export class RuleCheckpoint {
   }
 }
 
-export class BeaconGoal {
+class BeaconGoal {
   constructor({ x, y }) {
     this.x = x;
     this.y = y;
@@ -984,7 +975,7 @@ export class BeaconGoal {
  * Parallax animated cryogenic storage facility backdrop for gameplay sectors.
  * Uses muted deep-slate/blue tones so interactive gameplay objects remain crisp and distinguishable.
  */
-export class CryoFacilityBackdrop {
+class CryoFacilityBackdrop {
   constructor(width = 960, height = 540) {
     this.width = width;
     this.height = height;
@@ -1273,7 +1264,7 @@ export class CryoFacilityBackdrop {
     ctx.restore();
   }
 }
-export class CryoLabBackdrop {
+class CryoLabBackdrop {
   constructor(width = 960, height = 540) {
     this.width = width;
     this.height = height;
@@ -1706,7 +1697,7 @@ export class CryoLabBackdrop {
  * Periodic electromagnetic pulse emitter that charges and discharges a shockwave ring.
  * Players can avoid it by staying outside maxRadius or Cryo-Dashing through the wave.
  */
-export class EMPPulse extends Obstacle {
+class EMPPulse extends Obstacle {
   constructor({
     x,
     y,
@@ -1910,7 +1901,7 @@ export class EMPPulse extends Obstacle {
 /**
  * Interactive 3-cup wind rotor with controllable alignment angle connected to an anemometer tower.
  */
-export class CupRotor {
+class CupRotor {
   constructor({
     id,
     label = 'ROTOR',
@@ -2099,7 +2090,7 @@ export class CupRotor {
  * Anemometer tower connected to a CupRotor and FrostValve.
  * Contains a smooth animated wind-speed meter, connection indicators, and 4-color status feedback.
  */
-export class AnemometerTower {
+class AnemometerTower {
   constructor({
     id,
     label = 'TOWER',
@@ -2363,7 +2354,7 @@ export class AnemometerTower {
 /**
  * Interactive cryogenic frost valve that opens (W/Up) or closes (S/Down) smoothly.
  */
-export class FrostValve {
+class FrostValve {
   constructor({ id, label = 'VALVE', x, y, openness = 0.5, radius = 22, advanced = false }) {
     this.kind = 'valve';
     this.id = id;
@@ -2505,7 +2496,7 @@ export class FrostValve {
 /**
  * Interactive cryogenic switch activated via Space or mouse click.
  */
-export class CryoSwitch {
+class CryoSwitch {
   constructor({ id, label = 'SWITCH', x, y, active = false, targetEmpIndex = null }) {
     this.kind = 'switch';
     this.id = id;
@@ -2615,7 +2606,7 @@ export class CryoSwitch {
 /**
  * Underground rotating air vent manifold that spins turbine blades and sweeps directional airflow.
  */
-export class RotatingAirVent {
+class RotatingAirVent {
   constructor({
     id,
     label = 'VENT',
@@ -2717,7 +2708,7 @@ export class RotatingAirVent {
  * Moving armored wind barrier gate that carries the probe as a solid surface
  * and throttles connected wind pathways while sweeping across their ducts.
  */
-export class MovingIceBarrier extends Obstacle {
+class MovingIceBarrier extends Obstacle {
   constructor({
     id = null,
     label = 'BARRIER',
@@ -2828,13 +2819,13 @@ export class MovingIceBarrier extends Obstacle {
   }
 }
 
-export class MovingWindBarrier extends MovingIceBarrier {}
+class MovingWindBarrier extends MovingIceBarrier {}
 
 /**
  * Connected wind-path duct routing airflow from rotor & valves to a target AnemometerTower.
  * Open incorrect bypass valves or intersecting moving wind barriers reduce efficiency.
  */
-export class WindPathway {
+class WindPathway {
   constructor({
     id,
     label = 'DUCT',
@@ -2976,7 +2967,7 @@ export class WindPathway {
 /**
  * Central Cryogenic Power Core activated once all six wind towers reach their target band.
  */
-export class CentralPowerCore {
+class CentralPowerCore {
   constructor({ id = 'core-main', label = 'CRYO CORE', x, y }) {
     this.kind = 'powerCore';
     this.id = id;
@@ -3154,27 +3145,27 @@ export class CentralPowerCore {
   }
 }
 
-export class BrittleFrostFracture extends Platform {
+class BrittleFrostFracture extends Platform {
   constructor(config) {
     super({ ...config, kind: 'crumble' });
   }
 }
 
-export class RotatingWindBlocker extends RotatingAnemometer {
+class RotatingWindBlocker extends RotatingAnemometer {
   constructor(config) {
     super({ cyclic: true, ...config });
   }
 }
 
-export class EMPZone extends EMPPulse {}
+class EMPZone extends EMPPulse {}
 
-export class UnstableWindRegion extends WindZone {
+class UnstableWindRegion extends WindZone {
   constructor(config) {
     super({ unstable: true, pulsing: true, ...config });
   }
 }
 
-export const OBSTACLE_REGISTRY = {
+const OBSTACLE_REGISTRY = {
   frost_fracture: BrittleFrostFracture,
   ice_barrier: MovingIceBarrier,
   wind_blocker: RotatingWindBlocker,
@@ -3188,7 +3179,7 @@ export const OBSTACLE_REGISTRY = {
 /**
  * Instantiates a registered obstacle object from a declarative level config.
  */
-export function createObstacle(config) {
+function createObstacle(config) {
   const Ctor = OBSTACLE_REGISTRY[config?.type];
   if (!Ctor) {
     throw new Error(`Unknown obstacle type: ${config?.type}`);
@@ -3199,7 +3190,7 @@ export function createObstacle(config) {
 /**
  * Coordinates lifecycle, collision detection, and categorization for reusable obstacles.
  */
-export class ObstacleManager {
+class ObstacleManager {
   constructor() {
     this.items = [];
     this._seen = new Set();
@@ -3237,7 +3228,7 @@ export class ObstacleManager {
 /**
  * Designated cryogenic battery pod allowing players to recover energy during calibration.
  */
-export class EnergyRechargePoint {
+class EnergyRechargePoint {
   constructor({ id = 'rc', label = 'RECHARGE', x, y, amount = 28, cooldown = 16 }) {
     this.id = id;
     this.label = label;

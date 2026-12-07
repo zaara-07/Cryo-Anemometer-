@@ -1,6 +1,4 @@
-import { clamp, lerp } from './physics.js';
-
-export class Player {
+class Player {
   constructor(spawnX, spawnY) {
     this.spawnX = spawnX;
     this.spawnY = spawnY;

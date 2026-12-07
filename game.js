@@ -1,14 +1,7 @@
-import { AudioManager } from './audio.js';
-import { LEVEL_DEFINITIONS, createLevel } from './levels.js';
-import { CryoFacilityBackdrop, CryoLabBackdrop, ParticleSystem } from './obstacles.js';
-import { PhysicsEngine, calculateLevelScore, clamp, lerp } from './physics.js';
-import { Player } from './player.js';
-import { ProgressStore, StoryTutorialController, UIManager } from './ui.js';
+const LOGICAL_WIDTH = 960;
+const LOGICAL_HEIGHT = 540;
 
-export const LOGICAL_WIDTH = 960;
-export const LOGICAL_HEIGHT = 540;
-
-export class Game {
+class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -92,14 +85,7 @@ export class Game {
     this.dragLastWorld = null;
 
     this.ui = new UIManager({
-      onStart: () => {
-        if (!this.hasSeenIntro) {
-          this.openStoryIntro();
-          return;
-        }
-        const resumeIdx = Math.min(LEVEL_DEFINITIONS.length - 1, Math.max(0, (this.progress.data.unlockedCount || 1) - 1));
-        this.startLevel(resumeIdx);
-      },
+      onStart: () => this.startLevel(0),
       onOpenStory: () => this.openStoryIntro(),
       onSelectLevel: (idx) => this.startLevel(idx),
       onMenuNavigate: () => this.audio.playClick(),
@@ -463,7 +449,9 @@ export class Game {
     this.loadLevel(index, true);
     this.state = 'playing';
     this.ui.showScreen('playing', this._playingScreenData());
+    this.resize();
     this._triggerLevelTransition(this.level.name);
+    return true;
   }
 
   _triggerLevelTransition(label = '') {
@@ -760,6 +748,7 @@ export class Game {
     this.loadLevel(this.levelIndex, true);
     this.state = 'playing';
     this.ui.showScreen('playing', this._playingScreenData());
+    this.resize();
     this._triggerLevelTransition(this.level.name);
   }
 
@@ -775,6 +764,7 @@ export class Game {
       this.loadLevel(nextIndex, false);
       this.state = 'playing';
       this.ui.showScreen('playing', this._playingScreenData());
+      this.resize();
       this._triggerLevelTransition(this.level.name);
       return true;
     } else {
@@ -816,6 +806,7 @@ export class Game {
     this.state = 'start';
     this.audio.updateWindIntensity(0, false);
     this.ui.showScreen('start');
+    this.resize();
   }
 
   togglePause() {

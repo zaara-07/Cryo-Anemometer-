@@ -1,5 +1,3 @@
-import { Game } from './game.js';
-
 /**
  * Application bootstrap for Cryo Anemometer.
  */
