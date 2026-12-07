@@ -581,6 +581,66 @@ body {
   color: #fecaca;
 }
 
+.setting-row-danger {
+  border-color: rgba(248, 113, 113, 0.28);
+}
+
+.btn-danger-ghost {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  color: #fca5a5;
+}
+
+.btn-danger-ghost:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.68);
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  border: 1px solid rgba(254, 202, 202, 0.45);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+
+.reset-confirm-box {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(127, 29, 29, 0.28);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  text-align: center;
+}
+
+.reset-confirm-box.hidden,
+.reset-status-msg.hidden {
+  display: none;
+}
+
+.reset-confirm-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #fecaca;
+}
+
+.reset-confirm-desc {
+  margin: 0 0 10px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.reset-status-msg {
+  margin: 0 0 12px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #6ee7b7;
+}
+
 .badge-pulse {
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
 }

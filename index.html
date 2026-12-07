@@ -197,6 +197,7 @@
           <div id="level-grid" class="level-grid"></div>
           <div class="actions">
             <button id="btn-levels-back" class="btn btn-secondary" type="button">Back to Menu</button>
+            <button id="btn-levels-reset" class="btn btn-danger-ghost" type="button">Reset Progress</button>
           </div>
         </section>
 
@@ -265,7 +266,20 @@
               <span>Camera Impact Shake</span>
               <button id="btn-setting-shake" class="btn btn-secondary btn-compact" type="button">On</button>
             </div>
+            <div class="setting-row setting-row-danger">
+              <span>Saved Game Data</span>
+              <button id="btn-reset-progress" class="btn btn-danger-ghost btn-compact" type="button">Reset All Progress</button>
+            </div>
           </div>
+          <div id="reset-confirm-box" class="reset-confirm-box hidden" role="alertdialog" aria-labelledby="reset-confirm-title">
+            <p id="reset-confirm-title" class="reset-confirm-title">Reset all saved progress?</p>
+            <p class="reset-confirm-desc">This will erase unlocked levels, completed levels, best scores, best times, and star ratings. Music and sound settings will stay saved.</p>
+            <div class="actions">
+              <button id="btn-confirm-reset" class="btn btn-danger btn-compact" type="button">Yes, Reset Progress</button>
+              <button id="btn-cancel-reset" class="btn btn-secondary btn-compact" type="button">Cancel</button>
+            </div>
+          </div>
+          <p id="reset-status-msg" class="reset-status-msg hidden"></p>
           <div class="actions">
             <button id="btn-settings-back" class="btn btn-primary" type="button">Save &amp; Back</button>
           </div>

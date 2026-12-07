@@ -41,13 +41,10 @@ export class Game {
     this._adjustWrongTimer = 0;
     this._adjustPenaltyCooldown = 0;
     this.totalCoresCollected = 0;
-    this.sectorsCleared = 0;
+    this.sectorsCleared = this.progress.completedCount;
     this._outcomeResolved = false;
 
-    this.settings = {
-      snowMode: 'high', // 'high' | 'low' | 'off'
-      shakeEnabled: true,
-    };
+    this.settings = this._loadSettings();
 
     this.snowflakes = Array.from({ length: 90 }, () => ({
       x: Math.random() * LOGICAL_WIDTH,
@@ -115,6 +112,7 @@ export class Game {
       onSfxVolumeChange: (val) => this.audio.setSfxVolume(val),
       onToggleSnow: () => this.cycleSnowMode(),
       onToggleShake: () => this.toggleShake(),
+      onResetProgress: () => this.resetAllProgress(),
       onEquipmentHold: (key, isDown) => {
         this.audio.unlock();
         this.equipmentInput[key] = isDown;
@@ -441,7 +439,7 @@ export class Game {
     this.audio.playClick();
     this.levelIndex = index;
     this.totalCoresCollected = 0;
-    this.sectorsCleared = 0;
+    this.sectorsCleared = this.progress.completedCount;
     this._outcomeResolved = false;
     this.loadLevel(index, true);
     this.state = 'playing';
@@ -877,17 +875,51 @@ export class Game {
     this._syncSettingsUI();
   }
 
+  _loadSettings() {
+    try {
+      const raw = localStorage.getItem('cryo_anemometer_settings_v1');
+      if (!raw) return { snowMode: 'high', shakeEnabled: true };
+      const parsed = JSON.parse(raw);
+      const validSnow = ['high', 'low', 'off'].includes(parsed.snowMode) ? parsed.snowMode : 'high';
+      return {
+        snowMode: validSnow,
+        shakeEnabled: parsed.shakeEnabled !== undefined ? Boolean(parsed.shakeEnabled) : true,
+      };
+    } catch {
+      return { snowMode: 'high', shakeEnabled: true };
+    }
+  }
+
+  _saveSettings() {
+    try {
+      localStorage.setItem('cryo_anemometer_settings_v1', JSON.stringify(this.settings));
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  resetAllProgress() {
+    this.audio.playClick();
+    this.progress.resetAll();
+    this.sectorsCleared = 0;
+    this.totalCoresCollected = 0;
+    this.hasSeenIntro = false;
+    this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
+  }
+
   cycleSnowMode() {
     this.audio.playClick();
     const order = ['high', 'low', 'off'];
     const next = order[(order.indexOf(this.settings.snowMode) + 1) % order.length];
     this.settings.snowMode = next;
+    this._saveSettings();
     this._syncSettingsUI();
   }
 
   toggleShake() {
     this.audio.playClick();
     this.settings.shakeEnabled = !this.settings.shakeEnabled;
+    this._saveSettings();
     this._syncSettingsUI();
   }
 

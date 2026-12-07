@@ -653,9 +653,34 @@ export class ProgressStore {
       const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
       if (!raw) return this._defaultData();
       const parsed = JSON.parse(raw);
+      const levels = {};
+      let highestCompletedIdx = -1;
+
+      if (parsed.levels && typeof parsed.levels === 'object') {
+        for (const [key, rec] of Object.entries(parsed.levels)) {
+          const idx = Number(key);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= this.totalLevels || !rec || typeof rec !== 'object') {
+            continue;
+          }
+          const completed = Boolean(rec.completed);
+          if (completed && idx > highestCompletedIdx) {
+            highestCompletedIdx = idx;
+          }
+          const parsedTime = Number(rec.bestTime);
+          levels[idx] = {
+            completed,
+            bestScore: Math.max(0, Math.round(Number(rec.bestScore) || 0)),
+            stars: Math.max(0, Math.min(3, Math.round(Number(rec.stars) || 0))),
+            bestTime: Number.isFinite(parsedTime) && parsedTime > 0 ? Number(parsedTime.toFixed(1)) : null,
+          };
+        }
+      }
+
+      const rawUnlocked = Math.round(Number(parsed.unlockedCount) || 1);
+      const minUnlocked = highestCompletedIdx >= 0 ? Math.min(this.totalLevels, highestCompletedIdx + 2) : 1;
       return {
-        unlockedCount: Math.max(1, Math.min(this.totalLevels, Number(parsed.unlockedCount) || 1)),
-        levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
+        unlockedCount: Math.max(minUnlocked, Math.min(this.totalLevels, rawUnlocked)),
+        levels,
       };
     } catch {
       return this._defaultData();
@@ -668,6 +693,17 @@ export class ProgressStore {
     } catch {
       // Ignore storage failures in restricted contexts
     }
+  }
+
+  resetAll() {
+    this.data = this._defaultData();
+    try {
+      localStorage.removeItem(PROGRESS_STORAGE_KEY);
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+    this._save();
+    return this.data;
   }
 
   get completedCount() {
@@ -806,6 +842,12 @@ export class UIManager {
     this.btnToggleSfx = document.getElementById('btn-toggle-sfx');
     this.btnSnow = document.getElementById('btn-setting-snow');
     this.btnShake = document.getElementById('btn-setting-shake');
+    this.btnResetProgress = document.getElementById('btn-reset-progress');
+    this.btnLevelsReset = document.getElementById('btn-levels-reset');
+    this.resetConfirmBox = document.getElementById('reset-confirm-box');
+    this.btnConfirmReset = document.getElementById('btn-confirm-reset');
+    this.btnCancelReset = document.getElementById('btn-cancel-reset');
+    this.resetStatusMsg = document.getElementById('reset-status-msg');
     this.interactionBar = document.getElementById('interaction-bar');
     this.equipTargetName = document.getElementById('equip-target-name');
     this.touchControls = document.getElementById('touch-controls');
@@ -828,9 +870,40 @@ export class UIManager {
 
     // Back buttons
     document.getElementById('btn-levels-back').addEventListener('click', () => this.closeSubscreen());
+    if (this.btnLevelsReset) {
+      this.btnLevelsReset.addEventListener('click', () => {
+        this.openSubscreen('settings', { promptReset: true });
+      });
+    }
     document.getElementById('btn-howto-back').addEventListener('click', () => this.closeSubscreen());
     document.getElementById('btn-settings-back').addEventListener('click', () => this.closeSubscreen());
     document.getElementById('btn-credits-back').addEventListener('click', () => this.closeSubscreen());
+
+    if (this.btnResetProgress) {
+      this.btnResetProgress.addEventListener('click', () => {
+        this.handlers.onMenuNavigate();
+        if (this.resetStatusMsg) this.resetStatusMsg.classList.add('hidden');
+        if (this.resetConfirmBox) this.resetConfirmBox.classList.remove('hidden');
+      });
+    }
+    if (this.btnCancelReset) {
+      this.btnCancelReset.addEventListener('click', () => {
+        this.handlers.onMenuNavigate();
+        if (this.resetConfirmBox) this.resetConfirmBox.classList.add('hidden');
+      });
+    }
+    if (this.btnConfirmReset) {
+      this.btnConfirmReset.addEventListener('click', () => {
+        if (this.resetConfirmBox) this.resetConfirmBox.classList.add('hidden');
+        if (this.handlers.onResetProgress) {
+          this.handlers.onResetProgress();
+        }
+        if (this.resetStatusMsg) {
+          this.resetStatusMsg.textContent = 'All saved level progress, scores, times, and stars have been reset.';
+          this.resetStatusMsg.classList.remove('hidden');
+        }
+      });
+    }
 
     // Gameplay & end-state buttons
     document.getElementById('btn-resume').addEventListener('click', () => this.handlers.onResume());
@@ -957,8 +1030,9 @@ export class UIManager {
 
       const statusLabel = rec.completed ? 'Completed ✓' : unlocked ? 'Unlocked' : 'Locked 🔒';
       const statusClass = rec.completed ? 'status-done' : unlocked ? 'status-open' : 'status-locked';
-      const bestText = rec.bestScore > 0
-        ? (rec.bestTime > 0 ? `Best: ${rec.bestScore} · ${rec.bestTime.toFixed(1)}s` : `Best: ${rec.bestScore}`)
+      const bestScoreVal = rec.bestScore > 0 ? String(rec.bestScore) : '0';
+      const bestText = rec.completed || rec.bestScore > 0 || rec.bestTime > 0
+        ? (rec.bestTime > 0 ? `Best: ${bestScoreVal} · ${rec.bestTime.toFixed(1)}s` : `Best: ${bestScoreVal}`)
         : 'Best: —';
       const actionLabel = !unlocked ? 'Locked' : rec.completed ? 'Replay ▸' : 'Play ▸';
 
@@ -991,12 +1065,18 @@ export class UIManager {
     panelEl.classList.toggle('is-hidden', !visible);
   }
 
-  openSubscreen(name, { keepHudVisible = false } = {}) {
+  openSubscreen(name, { keepHudVisible = false, promptReset = false } = {}) {
     this.handlers.onMenuNavigate();
     this.activeMenuSubscreen = name;
     this._setPanelVisible(this.screens.start, false);
     if (!keepHudVisible) {
       this._setPanelVisible(this.screens.paused, false);
+    }
+    if (this.resetConfirmBox) {
+      this.resetConfirmBox.classList.toggle('hidden', !(name === 'settings' && promptReset));
+    }
+    if (this.resetStatusMsg) {
+      this.resetStatusMsg.classList.add('hidden');
     }
     this._setPanelVisible(this.screens.levels, name === 'levels');
     this._setPanelVisible(this.screens.howto, name === 'howto');
@@ -1007,6 +1087,8 @@ export class UIManager {
   closeSubscreen() {
     this.handlers.onMenuNavigate();
     this.activeMenuSubscreen = null;
+    if (this.resetConfirmBox) this.resetConfirmBox.classList.add('hidden');
+    if (this.resetStatusMsg) this.resetStatusMsg.classList.add('hidden');
     this._setPanelVisible(this.screens.levels, false);
     this._setPanelVisible(this.screens.howto, false);
     this._setPanelVisible(this.screens.settings, false);
