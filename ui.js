@@ -704,13 +704,23 @@ export class UIManager {
 
     this.hud = document.getElementById('hud');
     this.hudLevel = document.getElementById('hud-level');
+    this.hudLevelName = document.getElementById('hud-level-name');
+    this.hudObjective = document.getElementById('hud-objective');
+    this.hudTimer = document.getElementById('hud-timer');
+    this.hudScore = document.getElementById('hud-score');
+    this.hudStars = document.getElementById('hud-stars');
     this.hudCores = document.getElementById('hud-cores');
     this.hudTowers = document.getElementById('hud-towers');
+    this.hudTowerGauges = document.getElementById('hud-tower-gauges');
+    this.hudTargetPill = document.getElementById('hud-target-pill');
+    this.hudTarget = document.getElementById('hud-target');
     this.hudWind = document.getElementById('hud-wind');
     this.hudWindBar = document.getElementById('hud-wind-bar');
     this.hudEnergyPill = document.getElementById('hud-energy-pill');
     this.hudEnergyBar = document.getElementById('hud-energy-bar');
     this.hudEnergy = document.getElementById('hud-energy');
+    this.hudEmpPill = document.getElementById('hud-emp-pill');
+    this.hudEmpCountdown = document.getElementById('hud-emp-countdown');
     this.hudStage = document.getElementById('hud-stage');
     this.hudRule = document.getElementById('hud-rule');
     this.hudRulePill = this.hudRule ? this.hudRule.closest('.hud-pill') : null;
@@ -811,6 +821,8 @@ export class UIManager {
     document.getElementById('btn-end-menu').addEventListener('click', () => this.handlers.onMainMenu());
 
     document.getElementById('btn-pause').addEventListener('click', () => this.handlers.onTogglePause());
+    document.getElementById('btn-hud-restart').addEventListener('click', () => this.handlers.onRestartLevel());
+    document.getElementById('btn-hud-settings').addEventListener('click', () => this.handlers.onOpenInGameSettings());
     this.btnMute.addEventListener('click', () => this.handlers.onToggleMute());
     this.btnStartMute.addEventListener('click', () => this.handlers.onToggleMute());
 
@@ -953,10 +965,13 @@ export class UIManager {
     panelEl.classList.toggle('is-hidden', !visible);
   }
 
-  openSubscreen(name) {
+  openSubscreen(name, { keepHudVisible = false } = {}) {
     this.handlers.onMenuNavigate();
     this.activeMenuSubscreen = name;
     this._setPanelVisible(this.screens.start, false);
+    if (!keepHudVisible) {
+      this._setPanelVisible(this.screens.paused, false);
+    }
     this._setPanelVisible(this.screens.levels, name === 'levels');
     this._setPanelVisible(this.screens.howto, name === 'howto');
     this._setPanelVisible(this.screens.settings, name === 'settings');
@@ -970,6 +985,9 @@ export class UIManager {
     this._setPanelVisible(this.screens.howto, false);
     this._setPanelVisible(this.screens.settings, false);
     this._setPanelVisible(this.screens.credits, false);
+    if (this.handlers.onSettingsClose && this.handlers.onSettingsClose()) {
+      return;
+    }
     this._setPanelVisible(this.screens.start, true);
   }
 
@@ -1029,6 +1047,15 @@ export class UIManager {
     }
     if (this.hudEnergyPill) {
       this.hudEnergyPill.classList.toggle('hidden', !Boolean(data.hasEnergyLimit));
+    }
+    if (this.hudEmpPill) {
+      this.hudEmpPill.classList.toggle('hidden', !Boolean(data.hasEmp));
+    }
+    if (this.hudTowerGauges) {
+      this.hudTowerGauges.classList.toggle('hidden', Boolean(data.isTutorialGrid));
+    }
+    if (this.hudTargetPill) {
+      this.hudTargetPill.classList.toggle('hidden', Boolean(data.isTutorialGrid));
     }
     this.interactionBar.classList.toggle('hidden', state !== 'playing' || Boolean(data.isTutorialGrid));
     this.updateTouchVisibility(state === 'playing');
@@ -1149,22 +1176,70 @@ export class UIManager {
   updateHUD({
     levelIndex,
     totalLevels,
+    levelName = '',
+    objectiveText = '',
+    timeSeconds = 0,
+    unlimitedTime = false,
+    score = 0,
+    stars = 1,
     cores,
     totalCores,
     balancedTowers = 0,
     totalTowers = 0,
+    towers = [],
+    targetMin = 58,
+    targetMax = 82,
     windPercent = 0,
     windColor = '#38bdf8',
     energyPercent = 100,
+    empCountdown = null,
+    empWarning = false,
+    empAllShielded = false,
     lives,
     dashCharge,
   }) {
     const padNum = String(levelIndex + 1).padStart(2, '0');
     const padTot = String(totalLevels).padStart(2, '0');
     this.hudLevel.textContent = `${padNum} / ${padTot}`;
+    if (this.hudLevelName && levelName) {
+      this.hudLevelName.textContent = levelName.replace(/^Level \d+:\s*/i, '');
+    }
+    if (this.hudObjective) {
+      this.hudObjective.textContent = objectiveText;
+    }
+    if (this.hudTimer) {
+      if (unlimitedTime) {
+        this.hudTimer.textContent = 'UNLIMITED';
+      } else {
+        const mins = Math.floor(timeSeconds / 60);
+        const secs = Math.floor(timeSeconds % 60);
+        this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+    }
+    if (this.hudScore) {
+      this.hudScore.textContent = String(Math.round(score));
+    }
+    if (this.hudStars) {
+      this.hudStars.textContent = formatStars(stars);
+    }
     this.hudCores.textContent = `${cores} / ${totalCores}`;
     if (this.hudTowers) {
       this.hudTowers.textContent = `${balancedTowers} / ${totalTowers}`;
+    }
+    if (this.hudTowerGauges && towers.length > 0) {
+      const chipsHtml = towers
+        .map((t, i) => {
+          const st = t.getIndicatorState();
+          return `<div class="tower-chip" style="border-color:${st.color}66"><span class="tower-chip-dot" style="background:${st.color}"></span><span>T${i + 1}</span><span style="color:${st.color}">${Math.round(t.displayPercent)}%</span></div>`;
+        })
+        .join('');
+      if (this._lastTowerChips !== chipsHtml) {
+        this._lastTowerChips = chipsHtml;
+        this.hudTowerGauges.innerHTML = chipsHtml;
+      }
+    }
+    if (this.hudTarget) {
+      this.hudTarget.textContent = `${targetMin}%–${targetMax}%`;
     }
     this.hudWind.textContent = `${Math.round(windPercent)}%`;
     this.hudWind.style.color = windColor;
@@ -1179,6 +1254,15 @@ export class UIManager {
       this.hudEnergy.style.color = energyColor;
       this.hudEnergyBar.style.width = `${safeEnergy}%`;
       this.hudEnergyBar.style.background = energyColor;
+    }
+    if (this.hudEmpCountdown) {
+      if (empAllShielded) {
+        this.hudEmpCountdown.textContent = 'SHIELDED';
+        this.hudEmpCountdown.style.color = '#5eead4';
+      } else if (empCountdown !== null) {
+        this.hudEmpCountdown.textContent = empWarning ? `WARN ${empCountdown.toFixed(1)}s` : `${empCountdown.toFixed(1)}s`;
+        this.hudEmpCountdown.style.color = empWarning ? '#fde047' : '#38bdf8';
+      }
     }
     this.hudLives.textContent = String(lives);
     this.hudDashBar.style.width = `${Math.round(dashCharge * 100)}%`;

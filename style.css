@@ -52,33 +52,98 @@ body {
 /* Top HUD */
 .hud {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+.hud {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   max-width: 1120px;
   width: 100%;
   margin: 0 auto;
   z-index: 5;
 }
 
+.hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
 .hud-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .hud-pill {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 5px 10px;
   border-radius: 999px;
-  background: rgba(8, 22, 38, 0.86);
+  background: rgba(8, 22, 38, 0.88);
   border: 1px solid var(--panel-border);
   backdrop-filter: blur(8px);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+}
+
+.hud-subvalue {
+  color: #e0f2fe;
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.hud-objective-pill .hud-value {
+  color: #bae6fd;
+  font-family: var(--font-sans, "Segoe UI", sans-serif);
+  font-size: 0.76rem;
+}
+
+.stars-hud {
+  color: #fde047;
+  letter-spacing: 0.08em;
+}
+
+.hud-emp-pill {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.hud-tower-gauges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.hud-tower-gauges.hidden {
+  display: none;
+}
+
+.tower-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(8, 22, 38, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.tower-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
 }
 
 .hud-label {

@@ -104,6 +104,8 @@ export class Game {
       onRetryGame: () => this.startNewGame(),
       onMainMenu: () => this.returnToMenu(),
       onTogglePause: () => this.togglePause(),
+      onOpenInGameSettings: () => this.openInGameSettings(),
+      onSettingsClose: () => this.handleSettingsClose(),
       onToggleMute: () => this.toggleMute(),
       onToggleMusicMute: () => this.toggleMusicMute(),
       onToggleSfxMute: () => this.toggleSfxMute(),
@@ -357,10 +359,10 @@ export class Game {
       }
 
       if (e.code === 'KeyP' || e.code === 'Escape') {
-        if (this.state === 'playing' || this.state === 'paused') {
-          this.togglePause();
-        } else if (this.state === 'start' && this.ui.activeMenuSubscreen && e.code === 'Escape') {
+        if (this.ui.activeMenuSubscreen && e.code === 'Escape') {
           this.ui.closeSubscreen();
+        } else if (this.state === 'playing' || this.state === 'paused') {
+          this.togglePause();
         }
       } else if (e.code === 'KeyR' && this.state === 'playing') {
         this.restartCurrentLevel();
@@ -453,6 +455,7 @@ export class Game {
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
       hideRuleAndCores: Boolean(this.level.isTowerOnlyLevel),
       hasEnergyLimit: Boolean(this.level.hasEnergyBar || this.level.hasEnergyLimit),
+      hasEmp: Boolean(this.level.emps && this.level.emps.length > 0),
     };
   }
 
@@ -629,12 +632,9 @@ export class Game {
     };
   }
 
-  _completeCurrentLevel() {
-    this.sectorsCleared = Math.max(this.sectorsCleared, this.levelIndex + 1);
-    this.audio.updateWindIntensity(0, false);
-
+  _computeScoreSummary() {
     const perf = this._computePerformanceMetrics();
-    const { score, stars, starReason, breakdown } = calculateLevelScore({
+    return calculateLevelScore({
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       requiresCoreActivation: Boolean(this.level.requiresCoreActivation),
@@ -653,6 +653,13 @@ export class Game {
       lives: this.player.lives,
       timeSeconds: this.levelTime,
     });
+  }
+
+  _completeCurrentLevel() {
+    this.sectorsCleared = Math.max(this.sectorsCleared, this.levelIndex + 1);
+    this.audio.updateWindIntensity(0, false);
+
+    const { score, stars, starReason, breakdown } = this._computeScoreSummary();
 
     this.progress.recordCompletion(this.levelIndex, score, stars);
     this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
@@ -726,6 +733,7 @@ export class Game {
   }
 
   returnToMenu() {
+    this._settingsReturnState = null;
     this.audio.playClick();
     this._clearInputs();
     this.engagedEquipment = null;
@@ -747,6 +755,32 @@ export class Game {
     } else if (this.state === 'paused') {
       this.resumeGame();
     }
+  }
+
+  openInGameSettings() {
+    this.audio.playClick();
+    if (this.state === 'playing' || this.state === 'paused') {
+      this._settingsReturnState = this.state;
+      if (this.state === 'playing') {
+        this._clearInputs();
+        this.state = 'paused';
+        this.audio.updateWindIntensity(0, false);
+      }
+      this.ui.openSubscreen('settings', { keepHudVisible: true });
+    }
+  }
+
+  handleSettingsClose() {
+    if (!this._settingsReturnState) return false;
+    const prev = this._settingsReturnState;
+    this._settingsReturnState = null;
+    if (prev === 'playing') {
+      this.resumeGame();
+    } else {
+      this.state = 'paused';
+      this.ui.showScreen('paused', { sectorName: this.level.name });
+    }
+    return true;
   }
 
   resumeGame() {
@@ -1391,21 +1425,64 @@ export class Game {
     return this.level.towers[0] || null;
   }
 
+  _getObjectiveSummary() {
+    if (this.level.isTutorialGrid) {
+      return `Reach EXIT (${this.level.activeRule?.title || 'Follow Rule'})`;
+    }
+    if (this.level.isTrainingRoom) {
+      return `Hold 2 towers green (${this.level.stabilityTimer.toFixed(1)}/${this.level.requiredHoldSeconds.toFixed(0)}s)`;
+    }
+    if (this.level.requiresCoreActivation) {
+      return this.level.areTowersBalanced
+        ? 'Activate Central Cryo Core!'
+        : `Balance 6 towers (${this.level.balancedTowers}/6)`;
+    }
+    if (this.level.hasSimultaneousObjective) {
+      return `Balance all ${this.level.totalTowers} towers simultaneously`;
+    }
+    if (this.level.hasHoldObjective) {
+      return `Hold ${this.level.totalTowers} towers green (${this.level.stabilityTimer.toFixed(1)}/${this.level.requiredHoldSeconds.toFixed(0)}s)`;
+    }
+    return `Balance ${this.level.totalTowers} towers & reach beacon`;
+  }
+
   _syncHUD() {
     const tower = this._getActiveTower();
     const windPercent = tower ? Math.round(tower.displayPercent) : this.level.averageWindPercent;
     const windColor = tower ? tower.getIndicatorState().color : '#38bdf8';
+    const targetMin = tower ? tower.targetMin : 58;
+    const targetMax = tower ? tower.targetMax : 82;
+    const { score, stars } = this._computeScoreSummary();
+
+    const emps = this.level.emps || [];
+    const activeEmps = emps.filter((e) => !e.disabled);
+    const nextEmp = activeEmps.reduce(
+      (best, e) => (!best || e.secondsToNextPulse < best.secondsToNextPulse ? e : best),
+      null
+    );
 
     this.ui.updateHUD({
       levelIndex: this.levelIndex,
       totalLevels: LEVEL_DEFINITIONS.length,
+      levelName: this.level.name,
+      objectiveText: this._getObjectiveSummary(),
+      timeSeconds: this.levelTime,
+      unlimitedTime: Boolean(this.level.unlimitedTime),
+      score,
+      stars,
       cores: this.level.collectedCores,
       totalCores: this.level.totalCores,
       balancedTowers: this.level.balancedTowers,
       totalTowers: this.level.totalTowers,
+      towers: this.level.towers || [],
+      targetMin,
+      targetMax,
       windPercent,
       windColor,
       energyPercent: this.level.energyPercent,
+      empCountdown: nextEmp ? nextEmp.secondsToNextPulse : null,
+      empWarning: Boolean(nextEmp?.isWarning),
+      empAllShielded: emps.length > 0 && activeEmps.length === 0,
       lives: this.player.lives,
       dashCharge: this.player.dashCharge,
     });
