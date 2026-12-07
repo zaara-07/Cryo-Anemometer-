@@ -751,6 +751,8 @@ export class UIManager {
     this.endMessage = document.getElementById('end-message');
     this.endSectors = document.getElementById('end-sectors');
     this.endCores = document.getElementById('end-cores');
+    this.btnRetryGame = document.getElementById('btn-retry-game');
+    this.btnEndRestartLevel = document.getElementById('btn-end-restart-level');
 
     this.btnMute = document.getElementById('btn-mute');
     this.btnStartMute = document.getElementById('btn-start-mute');
@@ -791,6 +793,7 @@ export class UIManager {
     document.getElementById('btn-quit-menu').addEventListener('click', () => this.handlers.onMainMenu());
     document.getElementById('btn-next-level').addEventListener('click', () => this.handlers.onNextLevel());
     document.getElementById('btn-replay-level').addEventListener('click', () => this.handlers.onRestartLevel());
+    document.getElementById('btn-end-restart-level').addEventListener('click', () => this.handlers.onRestartLevel());
     document.getElementById('btn-retry-game').addEventListener('click', () => this.handlers.onRetryGame());
     document.getElementById('btn-end-menu').addEventListener('click', () => this.handlers.onMainMenu());
 
@@ -1009,6 +1012,12 @@ export class UIManager {
           : 'Sub-zero turbulence overwhelmed the MK-IV hull. Re-deploy to continue calibration.';
       this.endSectors.textContent = `${data.sectorsCleared} / ${data.totalSectors}`;
       this.endCores.textContent = String(data.totalCoresCollected);
+      if (this.btnEndRestartLevel) {
+        this.btnEndRestartLevel.classList.toggle('hidden', won);
+      }
+      if (this.btnRetryGame) {
+        this.btnRetryGame.classList.toggle('hidden', !won);
+      }
       this._setPanelVisible(this.screens.end, true);
     }
   }

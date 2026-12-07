@@ -3178,3 +3178,104 @@ export class ObstacleManager {
     return null;
   }
 }
+
+/**
+ * Designated cryogenic battery pod allowing players to recover energy during calibration.
+ */
+export class EnergyRechargePoint {
+  constructor({ id = 'rc', label = 'RECHARGE', x, y, amount = 28, cooldown = 16 }) {
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.amount = amount;
+    this.cooldown = cooldown;
+    this.cooldownTimer = 0;
+    this.phase = Math.random() * Math.PI * 2;
+    this.r = 18;
+  }
+
+  get isAvailable() {
+    return this.cooldownTimer <= 0;
+  }
+
+  trigger() {
+    if (this.cooldownTimer > 0) return 0;
+    this.cooldownTimer = this.cooldown;
+    return this.amount;
+  }
+
+  hitsBody(body) {
+    if (this.cooldownTimer > 0) return false;
+    const cx = body.x + body.w * 0.5;
+    const cy = body.y + body.h * 0.5;
+    return Math.hypot(cx - this.x, cy - this.y) <= this.r + 22;
+  }
+
+  update(dt) {
+    this.phase += dt * 3.0;
+    if (this.cooldownTimer > 0) {
+      this.cooldownTimer = Math.max(0, this.cooldownTimer - dt);
+    }
+  }
+
+  draw(ctx) {
+    const bobY = this.y + (this.isAvailable ? Math.sin(this.phase) * 3 : 0);
+    ctx.save();
+
+    if (this.isAvailable) {
+      const aura = ctx.createRadialGradient(this.x, bobY, 4, this.x, bobY, 32);
+      aura.addColorStop(0, 'rgba(34, 197, 94, 0.45)');
+      aura.addColorStop(1, 'rgba(34, 197, 94, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(this.x, bobY, 32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pod pedestal base
+    ctx.fillStyle = '#0c233a';
+    ctx.strokeStyle = this.isAvailable ? '#22c55e' : '#475569';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(this.x - 14, this.y + 12, 28, 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cryogenic energy cell capsule
+    ctx.fillStyle = this.isAvailable ? '#064e3b' : '#1e293b';
+    ctx.strokeStyle = this.isAvailable ? '#4ade80' : '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(this.x - 10, bobY - 14, 20, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    if (this.isAvailable) {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(this.x - 6, bobY - 9, 12, 14);
+      ctx.fillStyle = '#ecfdf5';
+      ctx.font = '800 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('+', this.x, bobY + 1);
+    } else {
+      const ratio = 1 - this.cooldownTimer / this.cooldown;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y - 2, 13, -Math.PI * 0.5, -Math.PI * 0.5 + ratio * Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.font = '700 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.isAvailable ? '#4ade80' : '#94a3b8';
+    ctx.fillText(
+      this.isAvailable ? `+${this.amount}% ENERGY` : `CHARGING ${Math.ceil(this.cooldownTimer)}s`,
+      this.x,
+      this.y - 22
+    );
+
+    ctx.restore();
+  }
+}

@@ -7,6 +7,7 @@ import {
   CryoSwitch,
   CupRotor,
   EMPPulse,
+  EnergyRechargePoint,
   FrostValve,
   MovingWindBarrier,
   ObstacleManager,
@@ -140,6 +141,10 @@ export const LEVEL_DEFINITIONS = [
     emps: [
       { x: 640, y: 315, maxRadius: 115, period: 5.2, phase: 1.2, warningDuration: 1.0 },
       { x: 1245, y: 245, maxRadius: 120, period: 5.8, phase: 3.1, warningDuration: 1.0 },
+    ],
+    rechargePoints: [
+      { id: 'rc2a', label: 'RECHARGE-1', x: 745, y: 366, amount: 28, cooldown: 16 },
+      { id: 'rc2b', label: 'RECHARGE-2', x: 1368, y: 286, amount: 28, cooldown: 16 },
     ],
     cores: [],
     goal: null,
@@ -325,6 +330,10 @@ export const LEVEL_DEFINITIONS = [
       { x: 1245, y: 215, radius: 46, armCount: 4, angularSpeed: -1.9 },
     ],
     emps: [],
+    rechargePoints: [
+      { id: 'rc3a', label: 'RECHARGE-1', x: 948, y: 406, amount: 28, cooldown: 16 },
+      { id: 'rc3b', label: 'RECHARGE-2', x: 1765, y: 296, amount: 28, cooldown: 16 },
+    ],
     cores: [],
     goal: null,
   },
@@ -431,6 +440,11 @@ export const LEVEL_DEFINITIONS = [
         shutdownDuration: 2.6,
         shutdownRadius: 215,
       },
+    ],
+    rechargePoints: [
+      { id: 'rc4a', label: 'RECHARGE-1', x: 690, y: 381, amount: 28, cooldown: 16 },
+      { id: 'rc4b', label: 'RECHARGE-2', x: 1360, y: 306, amount: 28, cooldown: 16 },
+      { id: 'rc4c', label: 'RECHARGE-3', x: 1855, y: 386, amount: 28, cooldown: 16 },
     ],
     cores: [],
     goal: null,
@@ -618,6 +632,11 @@ export const LEVEL_DEFINITIONS = [
       { x: 560, y: 215, maxRadius: 118, period: 4.4, minPeriod: 2.6, periodStep: 0.45, phase: 0.8, warningDuration: 0.95 },
       { x: 1375, y: 195, maxRadius: 132, period: 4.6, minPeriod: 2.8, periodStep: 0.45, phase: 2.1, warningDuration: 0.95 },
       { x: 2040, y: 310, maxRadius: 122, period: 4.2, minPeriod: 2.6, periodStep: 0.45, phase: 0.2, warningDuration: 0.95 },
+    ],
+    rechargePoints: [
+      { id: 'rc5a', label: 'RECHARGE-1', x: 902, y: 391, amount: 28, cooldown: 16 },
+      { id: 'rc5b', label: 'RECHARGE-2', x: 1470, y: 296, amount: 28, cooldown: 16 },
+      { id: 'rc5c', label: 'RECHARGE-3', x: 2300, y: 326, amount: 28, cooldown: 16 },
     ],
     cores: [],
     goal: null,
@@ -1212,7 +1231,18 @@ export class Level {
     this.coreSequenceDuration = 3.6;
     this.hasEnergyLimit = Boolean(def.hasEnergyLimit);
     this.energyMaxSeconds = def.energyMaxSeconds ?? 120;
-    this.energySeconds = this.energyMaxSeconds;
+    this.energyMax = def.energyMax ?? 100;
+    this.energy = this.energyMax;
+    this.hasEnergyBar = true;
+    this.passiveDrainPerSec = def.isTrainingRoom
+      ? 0
+      : this.hasEnergyLimit
+        ? 100 / this.energyMaxSeconds
+        : this.requiresCoreActivation
+          ? 0.25
+          : 0.14;
+    this.lastEnergyFeedback = '';
+    this.lastEnergyFeedbackTimer = 0;
     this.environmentLabel = def.environmentLabel || (def.isTrainingRoom ? 'TRAINING ROOM' : 'CRYO FACILITY');
     this.backdropTheme = def.backdropTheme || 'default';
     this.requiredHoldSeconds = def.requiredHoldSeconds ?? 3.0;
@@ -1233,7 +1263,10 @@ export class Level {
     this.rotors = (def.rotors || []).map((r) => new CupRotor(r));
     this.valves = (def.valves || []).map((v) => new FrostValve(v));
     this.towers = (def.towers || []).map((t) => new AnemometerTower(t));
+    this.towerPrevBalanced = this.towers.map((t) => t.isBalanced);
+    this.towerRecoveryCooldowns = this.towers.map(() => 0);
     this.centralCore = def.centralCore ? new CentralPowerCore(def.centralCore) : null;
+    this.rechargePoints = (def.rechargePoints || []).map((rp) => new EnergyRechargePoint(rp));
     this.switches = (def.switches || []).map((s) => new CryoSwitch(s));
     this.checkpoints = (def.checkpoints || []).map((cp) => new RuleCheckpoint(cp));
     this.cores = def.cores.map((c) => new CryoCore(c));
@@ -1321,8 +1354,36 @@ export class Level {
   }
 
   get energyPercent() {
-    if (!this.hasEnergyLimit || this.energyMaxSeconds <= 0) return 100;
-    return Math.max(0, Math.min(100, Math.round((this.energySeconds / this.energyMaxSeconds) * 100)));
+    if (this.energyMax <= 0) return 100;
+    return Math.max(0, Math.min(100, Math.round((this.energy / this.energyMax) * 100)));
+  }
+
+  get energySeconds() {
+    return (this.energy / Math.max(1, this.energyMax)) * this.energyMaxSeconds;
+  }
+
+  consumeEnergy(amount, reason = '') {
+    if (this.isTrainingRoom || this.coreSequenceActive || amount <= 0) return 0;
+    const prev = this.energy;
+    this.energy = Math.max(0, this.energy - amount);
+    const delta = prev - this.energy;
+    if (reason && delta > 0.25) {
+      this.lastEnergyFeedback = `-${Math.round(delta)}% ENERGY (${reason})`;
+      this.lastEnergyFeedbackTimer = 1.6;
+    }
+    return delta;
+  }
+
+  recoverEnergy(amount, reason = '') {
+    if (this.coreSequenceActive || amount <= 0) return 0;
+    const prev = this.energy;
+    this.energy = Math.min(this.energyMax, this.energy + amount);
+    const gained = this.energy - prev;
+    if (reason && gained > 0.25) {
+      this.lastEnergyFeedback = `+${Math.round(gained)}% ENERGY (${reason})`;
+      this.lastEnergyFeedbackTimer = 1.6;
+    }
+    return gained;
   }
 
   get coreSequenceProgress() {
@@ -1400,8 +1461,12 @@ export class Level {
   }
 
   update(dt) {
-    if (this.hasEnergyLimit && this.energySeconds > 0) {
-      this.energySeconds = Math.max(0, this.energySeconds - dt);
+    if (this.lastEnergyFeedbackTimer > 0) {
+      this.lastEnergyFeedbackTimer = Math.max(0, this.lastEnergyFeedbackTimer - dt);
+    }
+
+    if (this.passiveDrainPerSec > 0 && !this.coreSequenceActive && this.energy > 0) {
+      this.energy = Math.max(0, this.energy - this.passiveDrainPerSec * dt);
     }
 
     for (const vent of this.windVents) {
@@ -1414,6 +1479,7 @@ export class Level {
     for (const v of this.valves) v.update(dt);
 
     const towerEfficiency = {};
+    let wastedWindDrain = 0;
     for (const wp of this.windPathways) {
       const tower = this.towers[wp.towerIndex];
       const eff = wp.evaluate(dt, {
@@ -1422,6 +1488,9 @@ export class Level {
         towerWindRatio: tower ? tower.windRatio : 0.5,
       });
       towerEfficiency[wp.towerIndex] = eff;
+      if (wp.leakOpenness > 0.12) {
+        wastedWindDrain += 1.45 * wp.leakOpenness;
+      }
     }
 
     for (let i = 0; i < this.towers.length; i++) {
@@ -1430,6 +1499,28 @@ export class Level {
       const valve = t.valveIndex !== null ? this.valves[t.valveIndex] || null : null;
       const eff = towerEfficiency[i] ?? 1.0;
       t.update(dt, rotor, valve, eff);
+
+      if (this.towerRecoveryCooldowns[i] > 0) {
+        this.towerRecoveryCooldowns[i] = Math.max(0, this.towerRecoveryCooldowns[i] - dt);
+      }
+
+      if (!this.towerPrevBalanced[i] && t.isBalanced && this.towerRecoveryCooldowns[i] <= 0) {
+        this.towerRecoveryCooldowns[i] = 16.0;
+        this.recoverEnergy(12, `${t.label} BALANCED`);
+      }
+      this.towerPrevBalanced[i] = t.isBalanced;
+
+      if (t.windPercent > t.targetMax + 8) {
+        wastedWindDrain += 0.65;
+      }
+    }
+
+    if (!this.isTrainingRoom && !this.coreSequenceActive && wastedWindDrain > 0) {
+      this.energy = Math.max(0, this.energy - wastedWindDrain * dt);
+    }
+
+    if (!this.coreSequenceActive && this.towers.length > 0 && this.areTowersBalanced && this.energy > 0) {
+      this.energy = Math.min(this.energyMax, this.energy + 1.4 * dt);
     }
 
     if (this.hasHoldObjective) {
@@ -1472,6 +1563,7 @@ export class Level {
     for (const plat of this.platforms) plat.update(dt);
     for (const anem of this.anemometers) anem.update(dt);
     for (const emp of this.emps) emp.update(dt);
+    for (const rp of this.rechargePoints) rp.update(dt);
     for (const cp of this.checkpoints) cp.update(dt);
     for (const core of this.cores) core.update(dt);
     if (this.goal) {
@@ -1499,6 +1591,7 @@ export class Level {
     for (const barrier of this.windBarriers) barrier.draw(ctx);
     for (const cp of this.checkpoints) cp.draw(ctx);
     for (const t of this.towers) t.draw(ctx);
+    for (const rp of this.rechargePoints) rp.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);
     for (const item of this.interactables) {
       if (item === this.centralCore) {

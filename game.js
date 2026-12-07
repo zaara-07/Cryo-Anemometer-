@@ -34,6 +34,8 @@ export class Game {
     this.ruleFeedbackText = '';
     this.levelTime = 0;
     this.peakWind = 0;
+    this._adjustWrongTimer = 0;
+    this._adjustPenaltyCooldown = 0;
     this.totalCoresCollected = 0;
     this.sectorsCleared = 0;
 
@@ -187,11 +189,13 @@ export class Game {
       if (this.dragTarget && this.dragLastWorld) {
         const dx = world.x - this.dragLastWorld.x;
         const dy = world.y - this.dragLastWorld.y;
+        const prevMetric = this._measureEquipmentMetric(this.dragTarget);
         if (this.dragTarget.kind === 'rotor') {
           this.dragTarget.rotateBy(dx * 0.014);
         } else if (this.dragTarget.kind === 'valve') {
           this.dragTarget.adjust(-dy * 0.014);
         }
+        this._trackAdjustmentQuality(this.dragTarget, prevMetric, 0.016);
         this.dragLastWorld = world;
       }
     });
@@ -427,7 +431,7 @@ export class Game {
       isTutorialGrid: Boolean(this.level.isTutorialGrid),
       isTrainingRoom: Boolean(this.level.isTrainingRoom),
       hideRuleAndCores: Boolean(this.level.isTowerOnlyLevel),
-      hasEnergyLimit: Boolean(this.level.hasEnergyLimit),
+      hasEnergyLimit: Boolean(this.level.hasEnergyBar || this.level.hasEnergyLimit),
     };
   }
 
@@ -452,6 +456,8 @@ export class Game {
     this.engagedEquipment = null;
     this.lastUsedSwitch = null;
     this.dragTarget = null;
+    this._adjustWrongTimer = 0;
+    this._adjustPenaltyCooldown = 0;
     this.ruleTransitionTimer = 0;
     this.ruleFeedbackTimer = 0;
     this.ruleFeedbackText = '';
@@ -756,6 +762,10 @@ export class Game {
 
   _notifyControlShutdown(ctrl) {
     this.audio.playLocked();
+    if (this._adjustPenaltyCooldown <= 0) {
+      this._adjustPenaltyCooldown = 1.6;
+      this.level.consumeEnergy(1.5, 'SHUTDOWN CONTROL');
+    }
     this.ruleFeedbackTimer = 1.6;
     this.ruleFeedbackText = `${ctrl.label} SYSTEM SHUTDOWN (${ctrl.shutdownTimer.toFixed(1)}s) — OTHER CONTROLS ONLINE`;
     this.particles.emit(ctrl.x, ctrl.y, 8, {
@@ -765,9 +775,45 @@ export class Game {
     });
   }
 
+  _measureEquipmentMetric(ctrl) {
+    if (!ctrl || !this.level) return 0;
+    if (ctrl.kind === 'rotor') {
+      const diff = ((ctrl.targetAngle - ctrl.windDirection + 540) % 360) - 180;
+      return Math.max(0, Math.cos((diff * Math.PI) / 180));
+    }
+    if (ctrl.kind === 'valve') {
+      const idx = this.level.valves.indexOf(ctrl);
+      const isBleed = this.level.windPathways.some((wp) => wp.bleedValveIndices.includes(idx));
+      if (isBleed) return 1 - ctrl.targetOpen;
+      // Sweet spot around ~0.76 for optimal tower calibration
+      return 1 - Math.abs(ctrl.targetOpen - 0.76);
+    }
+    return 1;
+  }
+
+  _trackAdjustmentQuality(ctrl, prevMetric, dt) {
+    if (!ctrl || !this.level || this.level.isTrainingRoom) return;
+    const nextMetric = this._measureEquipmentMetric(ctrl);
+    // Only count sustained movement clearly away from optimal target while already poorly aligned
+    if (nextMetric < prevMetric - 0.002 && nextMetric < 0.55) {
+      this._adjustWrongTimer += dt;
+      if (this._adjustWrongTimer >= 0.55 && this._adjustPenaltyCooldown <= 0) {
+        this._adjustWrongTimer = 0;
+        this._adjustPenaltyCooldown = 1.8;
+        this.level.consumeEnergy(2, 'INCORRECT ADJUSTMENT');
+      }
+    } else if (nextMetric > prevMetric) {
+      this._adjustWrongTimer = Math.max(0, this._adjustWrongTimer - dt * 2);
+    }
+  }
+
   _toggleSwitch(sw) {
     if (!sw.toggle()) {
       this.audio.playLocked();
+      if (this._adjustPenaltyCooldown <= 0) {
+        this._adjustPenaltyCooldown = 1.6;
+        this.level.consumeEnergy(1.5, 'LOCKED SWITCH');
+      }
       this.ruleFeedbackTimer = 1.8;
       this.ruleFeedbackText = `${sw.label} LOCKED BY EMP (${sw.lockoutTimer.toFixed(1)}s)`;
       this.particles.emit(sw.x + sw.w * 0.5, sw.y + 12, 8, {
@@ -857,25 +903,36 @@ export class Game {
 
     // Clickable button hold controls
     if (rotorTarget) {
-      if (this.equipmentInput.rotorLeft) rotorTarget.rotateBy(-1.45 * dt);
-      if (this.equipmentInput.rotorRight) rotorTarget.rotateBy(1.45 * dt);
+      const prevM = this._measureEquipmentMetric(rotorTarget);
+      let moved = false;
+      if (this.equipmentInput.rotorLeft) { rotorTarget.rotateBy(-1.45 * dt); moved = true; }
+      if (this.equipmentInput.rotorRight) { rotorTarget.rotateBy(1.45 * dt); moved = true; }
+      if (moved) this._trackAdjustmentQuality(rotorTarget, prevM, dt);
     }
     if (valveTarget) {
-      if (this.equipmentInput.valveOpen) valveTarget.adjust(1.15 * dt);
-      if (this.equipmentInput.valveClose) valveTarget.adjust(-1.15 * dt);
+      const prevM = this._measureEquipmentMetric(valveTarget);
+      let moved = false;
+      if (this.equipmentInput.valveOpen) { valveTarget.adjust(1.15 * dt); moved = true; }
+      if (this.equipmentInput.valveClose) { valveTarget.adjust(-1.15 * dt); moved = true; }
+      if (moved) this._trackAdjustmentQuality(valveTarget, prevM, dt);
     }
 
     // Keyboard controls when engaged or closing nearby valve with S/Down
     if (this.engagedEquipment) {
+      const prevM = this._measureEquipmentMetric(this.engagedEquipment);
+      let moved = false;
       if (this.engagedEquipment.kind === 'rotor') {
-        if (this.input.left) this.engagedEquipment.rotateBy(-1.45 * dt);
-        if (this.input.right) this.engagedEquipment.rotateBy(1.45 * dt);
+        if (this.input.left) { this.engagedEquipment.rotateBy(-1.45 * dt); moved = true; }
+        if (this.input.right) { this.engagedEquipment.rotateBy(1.45 * dt); moved = true; }
       } else if (this.engagedEquipment.kind === 'valve') {
-        if (this.input.up) this.engagedEquipment.adjust(1.15 * dt);
-        if (this.input.down) this.engagedEquipment.adjust(-1.15 * dt);
+        if (this.input.up) { this.engagedEquipment.adjust(1.15 * dt); moved = true; }
+        if (this.input.down) { this.engagedEquipment.adjust(-1.15 * dt); moved = true; }
       }
+      if (moved) this._trackAdjustmentQuality(this.engagedEquipment, prevM, dt);
     } else if (valveTarget && this.input.down) {
+      const prevM = this._measureEquipmentMetric(valveTarget);
       valveTarget.adjust(-1.15 * dt);
+      this._trackAdjustmentQuality(valveTarget, prevM, dt);
     }
 
     const displayTarget = this.engagedEquipment || this.nearestEquipment || this.selectedEquipment;
@@ -908,6 +965,9 @@ export class Game {
 
     if (this.ruleFeedbackTimer > 0) {
       this.ruleFeedbackTimer = Math.max(0, this.ruleFeedbackTimer - dt);
+    }
+    if (this._adjustPenaltyCooldown > 0) {
+      this._adjustPenaltyCooldown = Math.max(0, this._adjustPenaltyCooldown - dt);
     }
 
     if (this.ruleTransitionTimer > 0) {
@@ -1020,6 +1080,7 @@ export class Game {
         }
 
         if (feedbackParts.length > 0) {
+          this.level.consumeEnergy(3.5, 'EMP SURGE');
           this.ruleFeedbackTimer = 2.4;
           this.ruleFeedbackText = `EMP SURGE — ${feedbackParts.join(' • ')}`;
         }
@@ -1055,11 +1116,27 @@ export class Game {
       }
     }
 
+    // Collect designated energy recharge pods
+    for (const rp of this.level.rechargePoints) {
+      if (rp.isAvailable && rp.hitsBody(this.player) && this.level.energy < this.level.energyMax) {
+        const amount = rp.trigger();
+        this.level.recoverEnergy(amount, rp.label);
+        this.audio.playCollect();
+        this.particles.emit(rp.x, rp.y, 18, {
+          color: '#4ade80',
+          speedMin: 45,
+          speedMax: 150,
+          gravity: 40,
+        });
+      }
+    }
+
     // Check hazards via unified reusable ObstacleManager
     const hazardHit = this.state === 'playing'
       ? this.level.obstacleManager.checkHazardCollision(this.player)
       : null;
     if (hazardHit && this._handleDamage(false)) {
+      this.level.consumeEnergy(8, 'OBSTACLE IMPACT');
       if (hazardHit.knockback.vx !== null && hazardHit.knockback.vx !== undefined) {
         this.player.vx = hazardHit.knockback.vx;
       }
@@ -1073,8 +1150,13 @@ export class Game {
       this._handleDamage(true);
     }
 
-    // Energy meter failure condition (Level 3 Underground Wind Tunnel)
-    if (this.state === 'playing' && this.level.hasEnergyLimit && this.level.energySeconds <= 0) {
+    // Energy depletion level failure (all active non-training sectors)
+    if (
+      this.state === 'playing' &&
+      !this.level.isTrainingRoom &&
+      !this.level.coreSequenceActive &&
+      this.level.energy <= 0
+    ) {
       this.audio.playHit();
       this.state = 'gameOver';
       this.audio.updateWindIntensity(0, false);
@@ -1274,6 +1356,11 @@ export class Game {
         ctx.fillStyle = '#fca5a5';
         ctx.font = '700 13px monospace';
         ctx.fillText(this.ruleFeedbackText, 14, LOGICAL_HEIGHT - 30);
+      } else if (this.level.lastEnergyFeedbackTimer > 0) {
+        const isPos = this.level.lastEnergyFeedback.startsWith('+');
+        ctx.fillStyle = isPos ? '#4ade80' : '#fbbf24';
+        ctx.font = '700 13px monospace';
+        ctx.fillText(this.level.lastEnergyFeedback, 14, LOGICAL_HEIGHT - 30);
       }
     }
 
