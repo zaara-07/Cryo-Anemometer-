@@ -493,51 +493,150 @@ export class RotatingAnemometer {
 }
 
 export class CryoCore {
-  constructor({ x, y }) {
+  constructor({ x, y, value = 2 }) {
     this.x = x;
     this.y = y;
-    this.r = 12;
+    this.value = value;
+    this.r = 16;
     this.collected = false;
+    this.isValid = true;
+    this.newlyValidTimer = 0;
+    this.wrongFlashTimer = 0;
     this.phase = Math.random() * Math.PI * 2;
   }
 
   update(dt) {
     this.phase += dt * 3.4;
+    if (this.newlyValidTimer > 0) {
+      this.newlyValidTimer = Math.max(0, this.newlyValidTimer - dt);
+    }
+    if (this.wrongFlashTimer > 0) {
+      this.wrongFlashTimer = Math.max(0, this.wrongFlashTimer - dt);
+    }
+  }
+
+  setValid(valid, animateHighlight = false) {
+    const becameValid = valid && !this.isValid;
+    this.isValid = valid;
+    if (valid && (animateHighlight || becameValid)) {
+      this.newlyValidTimer = 2.6;
+    }
+  }
+
+  containsPoint(wx, wy) {
+    if (this.collected) return false;
+    const cy = this.y + Math.sin(this.phase) * 3.5;
+    return Math.hypot(wx - this.x, wy - cy) <= this.r + 10;
   }
 
   hitsBody(body) {
     if (this.collected) return false;
     const cx = body.x + body.w * 0.5;
     const cy = body.y + body.h * 0.5;
-    return Math.hypot(cx - this.x, cy - (this.y + Math.sin(this.phase) * 4)) < this.r + 14;
+    return Math.hypot(cx - this.x, cy - (this.y + Math.sin(this.phase) * 3.5)) < this.r + 14;
   }
 
   draw(ctx) {
     if (this.collected) return;
-    const cy = this.y + Math.sin(this.phase) * 4;
+    const cy = this.y + Math.sin(this.phase) * 3.5;
     ctx.save();
     ctx.translate(this.x, cy);
 
-    // Outer glow
-    ctx.fillStyle = 'rgba(94, 234, 212, 0.22)';
+    if (this.newlyValidTimer > 0 && this.isValid) {
+      const wave = (2.6 - this.newlyValidTimer) * 2.2;
+      const ringR = 20 + ((wave % 1) * 18);
+      const alpha = Math.max(0.15, 1 - (wave % 1));
+      ctx.strokeStyle = `rgba(250, 204, 21, ${alpha})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (this.wrongFlashTimer > 0) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+    } else if (this.isValid) {
+      ctx.fillStyle = this.newlyValidTimer > 0
+        ? 'rgba(250, 204, 21, 0.28)'
+        : 'rgba(34, 197, 94, 0.24)';
+    } else {
+      ctx.fillStyle = 'rgba(71, 85, 105, 0.16)';
+    }
     ctx.beginPath();
-    ctx.arc(0, 0, 17 + Math.sin(this.phase * 2) * 2, 0, Math.PI * 2);
+    ctx.arc(0, 0, 20 + Math.sin(this.phase * 2) * 1.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crystal diamond
-    ctx.rotate(Math.sin(this.phase * 0.5) * 0.15);
-    ctx.fillStyle = '#5eead4';
-    ctx.strokeStyle = '#f0fdfa';
-    ctx.lineWidth = 1.6;
+    const s = 15;
+    ctx.fillStyle = this.wrongFlashTimer > 0
+      ? '#450a0a'
+      : this.isValid
+        ? '#082f2c'
+        : '#0f172a';
+    ctx.strokeStyle = this.wrongFlashTimer > 0
+      ? '#ef4444'
+      : this.newlyValidTimer > 0 && this.isValid
+        ? '#facc15'
+        : this.isValid
+          ? '#5eead4'
+          : '#475569';
+    ctx.lineWidth = this.isValid ? 2.2 : 1.5;
+
     ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(9, 0);
-    ctx.lineTo(0, 12);
-    ctx.lineTo(-9, 0);
-    ctx.closePath();
+    ctx.roundRect(-s, -s, s * 2, s * 2, 7);
     ctx.fill();
     ctx.stroke();
 
+    ctx.font = '800 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = this.wrongFlashTimer > 0
+      ? '#fca5a5'
+      : this.isValid
+        ? '#f0fdfa'
+        : '#64748b';
+    ctx.fillText(String(this.value), 0, 1);
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Predefined arithmetic rule checkpoint gate inside a sector.
+ */
+export class RuleCheckpoint {
+  constructor({ x, y, stage = 2, ruleId = 'odd' }) {
+    this.x = x;
+    this.y = y;
+    this.stage = stage;
+    this.ruleId = ruleId;
+    this.triggered = false;
+    this.pulse = 0;
+  }
+
+  update(dt) {
+    this.pulse += dt * 3.5;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    const glow = 0.5 + 0.5 * Math.sin(this.pulse);
+
+    const grad = ctx.createLinearGradient(this.x, this.y - 80, this.x, this.y);
+    grad.addColorStop(0, 'rgba(250, 204, 21, 0)');
+    grad.addColorStop(1, this.triggered ? 'rgba(94, 234, 212, 0.4)' : `rgba(250, 204, 21, ${0.28 + 0.22 * glow})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(this.x - 5, this.y - 84, 10, 84);
+
+    ctx.fillStyle = '#0f2942';
+    ctx.strokeStyle = this.triggered ? '#5eead4' : '#facc15';
+    ctx.lineWidth = 2;
+    ctx.fillRect(this.x - 10, this.y - 14, 20, 14);
+    ctx.strokeRect(this.x - 10, this.y - 14, 20, 14);
+
+    ctx.font = '700 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.triggered ? '#5eead4' : '#facc15';
+    ctx.fillText(this.triggered ? `STAGE ${this.stage} OK` : `CHECKPOINT ${this.stage}`, this.x, this.y - 90);
     ctx.restore();
   }
 }

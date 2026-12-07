@@ -628,6 +628,72 @@ export class StoryTutorialController {
   }
 }
 
+const PROGRESS_STORAGE_KEY = 'cryo_anemometer_progress_v1';
+
+export const formatStars = (stars = 0) => {
+  const s = Math.max(0, Math.min(3, Math.round(stars)));
+  return '★'.repeat(s) + '☆'.repeat(3 - s);
+};
+
+/**
+ * Persists level unlock state, completion status, best score, and star ratings in localStorage.
+ */
+export class ProgressStore {
+  constructor(totalLevels = 5) {
+    this.totalLevels = totalLevels;
+    this.data = this._load();
+  }
+
+  _defaultData() {
+    return { unlockedCount: 1, levels: {} };
+  }
+
+  _load() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+      if (!raw) return this._defaultData();
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedCount: Math.max(1, Math.min(this.totalLevels, Number(parsed.unlockedCount) || 1)),
+        levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
+      };
+    } catch {
+      return this._defaultData();
+    }
+  }
+
+  _save() {
+    try {
+      localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(this.data));
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+  }
+
+  isUnlocked(index) {
+    return index < this.data.unlockedCount;
+  }
+
+  getLevelRecord(index) {
+    return this.data.levels[index] || { completed: false, bestScore: 0, stars: 0 };
+  }
+
+  recordCompletion(index, score, stars) {
+    const prev = this.getLevelRecord(index);
+    this.data.levels[index] = {
+      completed: true,
+      bestScore: Math.max(prev.bestScore || 0, Math.round(score)),
+      stars: Math.max(prev.stars || 0, Math.min(3, Math.round(stars))),
+    };
+    this.data.unlockedCount = Math.max(
+      this.data.unlockedCount,
+      Math.min(this.totalLevels, index + 2)
+    );
+    this._save();
+    return this.data;
+  }
+}
+
 /**
  * DOM HUD, animated menu transitions, sub-screens, and responsive touch bindings.
  */
@@ -642,8 +708,17 @@ export class UIManager {
     this.hudTowers = document.getElementById('hud-towers');
     this.hudWind = document.getElementById('hud-wind');
     this.hudWindBar = document.getElementById('hud-wind-bar');
+    this.hudStage = document.getElementById('hud-stage');
+    this.hudRule = document.getElementById('hud-rule');
     this.hudLives = document.getElementById('hud-lives');
     this.hudDashBar = document.getElementById('hud-dash-bar');
+
+    this.ruleBanner = document.getElementById('rule-change-banner');
+    this.ruleBannerStage = document.getElementById('rule-banner-stage');
+    this.ruleBannerTitle = document.getElementById('rule-banner-title');
+    this.ruleBannerDesc = document.getElementById('rule-banner-desc');
+    this.ruleBannerHint = document.getElementById('rule-banner-hint');
+    this.ruleGraceFill = document.getElementById('rule-grace-fill');
 
     this.screens = {
       start: document.getElementById('screen-start'),
@@ -660,6 +735,8 @@ export class UIManager {
     this.levelGrid = document.getElementById('level-grid');
     this.pauseSectorName = document.getElementById('pause-sector-name');
     this.completeTitle = document.getElementById('complete-title');
+    this.completeScore = document.getElementById('complete-score');
+    this.completeStars = document.getElementById('complete-stars');
     this.completeCores = document.getElementById('complete-cores');
     this.completeTime = document.getElementById('complete-time');
     this.completeWind = document.getElementById('complete-wind');
@@ -754,6 +831,10 @@ export class UIManager {
     document.getElementById('btn-eq-interact').addEventListener('click', () => {
       this.handlers.onEquipmentInteract();
     });
+
+    document.getElementById('btn-rule-ready').addEventListener('click', () => {
+      this.handlers.onRuleAcknowledge();
+    });
   }
 
   _bindTouchControls() {
@@ -787,21 +868,40 @@ export class UIManager {
     }
   }
 
-  populateLevels(levels) {
+  populateLevels(levels, progressStore) {
     this.levelGrid.innerHTML = '';
     levels.forEach((lvl, idx) => {
+      const unlocked = progressStore ? progressStore.isUnlocked(idx) : idx === 0;
+      const rec = progressStore ? progressStore.getLevelRecord(idx) : { completed: false, bestScore: 0, stars: 0 };
+
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'level-card';
-      const num = String(idx + 1).padStart(2, '0');
-      const shortName = lvl.name.replace(/^Sector\s+\d+:\s*/i, '');
-      const windSpeed = (Math.abs(lvl.ambientWind.x) / 10).toFixed(1);
+      btn.className = `level-card${unlocked ? '' : ' is-locked'}`;
+      btn.disabled = !unlocked;
+
+      const statusLabel = rec.completed ? 'Completed ✓' : unlocked ? 'Unlocked' : 'Locked 🔒';
+      const statusClass = rec.completed ? 'status-done' : unlocked ? 'status-open' : 'status-locked';
+      const bestText = rec.bestScore > 0 ? `Best: ${rec.bestScore}` : 'Best: —';
+
       btn.innerHTML = `
-        <span class="level-card-num">SECTOR ${num}</span>
-        <span class="level-card-title">${shortName}</span>
-        <span class="level-card-meta">${lvl.cores.length} Cores • ${windSpeed} m/s</span>
+        <div class="level-card-top">
+          <span class="level-card-num">LEVEL ${idx + 1}</span>
+          <span class="level-diff">${lvl.difficulty || 'Normal'}</span>
+        </div>
+        <span class="level-card-title">${lvl.name}</span>
+        <div class="level-card-status">
+          <span class="${statusClass}">${statusLabel}</span>
+          <span class="stars-value">${formatStars(rec.stars)}</span>
+        </div>
+        <div class="level-card-footer">
+          <span>${bestText}</span>
+          <span>${unlocked ? 'Play ▸' : 'Locked'}</span>
+        </div>
       `;
-      btn.addEventListener('click', () => this.handlers.onSelectLevel(idx));
+
+      if (unlocked) {
+        btn.addEventListener('click', () => this.handlers.onSelectLevel(idx));
+      }
       this.levelGrid.appendChild(btn);
     });
   }
@@ -860,7 +960,7 @@ export class UIManager {
 
     const playingOrPaused = state !== 'start' && state !== 'story';
     this.hud.classList.toggle('hidden', !playingOrPaused);
-    this.interactionBar.classList.toggle('hidden', state !== 'playing');
+    this.interactionBar.classList.toggle('hidden', state !== 'playing' || Boolean(data.isTutorialGrid));
     this.updateTouchVisibility(state === 'playing');
 
     if (state === 'start') {
@@ -871,10 +971,12 @@ export class UIManager {
       this.pauseSectorName.textContent = data.sectorName || '';
       this._setPanelVisible(this.screens.paused, true);
     } else if (state === 'levelComplete') {
-      this.completeTitle.textContent = data.sectorName || 'Sector Complete';
+      this.completeTitle.textContent = data.sectorName || 'Level Complete';
+      if (this.completeScore) this.completeScore.textContent = String(data.score ?? 0);
+      if (this.completeStars) this.completeStars.textContent = formatStars(data.stars ?? 1);
       this.completeCores.textContent = `${data.cores} / ${data.totalCores}`;
-      this.completeTime.textContent = `${data.time.toFixed(1)}s`;
-      this.completeWind.textContent = `${data.peakWind.toFixed(1)} m/s`;
+      this.completeTime.textContent = data.unlimitedTime ? 'Unlimited' : `${data.time.toFixed(1)}s`;
+      this.completeWind.textContent = `${Math.round(data.peakWind)}%`;
       this._setPanelVisible(this.screens.levelComplete, true);
     } else if (state === 'victory' || state === 'gameOver') {
       const won = state === 'victory';
@@ -892,6 +994,33 @@ export class UIManager {
   updateEquipmentTarget(text, isEngaged = false) {
     if (!this.equipTargetName) return;
     this.equipTargetName.textContent = isEngaged ? `${text} [ENGAGED]` : text;
+  }
+
+  updateRule(stage, totalStages, rule) {
+    if (this.hudStage) this.hudStage.textContent = `STAGE ${stage}/${totalStages}`;
+    if (this.hudRule && rule) this.hudRule.textContent = rule.title;
+  }
+
+  showRuleChangeBanner(stage, rule, ratio = 1) {
+    if (!this.ruleBanner || !rule) return;
+    this.ruleBannerStage.textContent = `STAGE ${stage} CHECKPOINT`;
+    this.ruleBannerTitle.textContent = 'RULE CHANGED — NEWLY VALID TILES HIGHLIGHTED';
+    this.ruleBannerDesc.textContent = rule.title;
+    this.ruleBannerHint.textContent = `Valid examples: ${rule.hint}`;
+    this.ruleGraceFill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
+    this._setPanelVisible(this.ruleBanner, true);
+  }
+
+  updateRuleBannerProgress(ratio) {
+    if (this.ruleGraceFill) {
+      this.ruleGraceFill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
+    }
+  }
+
+  hideRuleChangeBanner() {
+    if (this.ruleBanner) {
+      this._setPanelVisible(this.ruleBanner, false);
+    }
   }
 
   updateHUD({

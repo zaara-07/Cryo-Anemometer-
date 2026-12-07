@@ -1,9 +1,9 @@
 import { AudioManager } from './audio.js';
 import { LEVEL_DEFINITIONS, createLevel } from './levels.js';
 import { CryoFacilityBackdrop, CryoLabBackdrop, ParticleSystem } from './obstacles.js';
-import { PhysicsEngine, clamp, lerp } from './physics.js';
+import { PhysicsEngine, calculateLevelScore, clamp, lerp } from './physics.js';
 import { Player } from './player.js';
-import { StoryTutorialController, UIManager } from './ui.js';
+import { ProgressStore, StoryTutorialController, UIManager } from './ui.js';
 
 export const LOGICAL_WIDTH = 960;
 export const LOGICAL_HEIGHT = 540;
@@ -18,15 +18,20 @@ export class Game {
     this.particles = new ParticleSystem();
     this.labBackdrop = new CryoLabBackdrop(LOGICAL_WIDTH, LOGICAL_HEIGHT);
     this.facilityBackdrop = new CryoFacilityBackdrop(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    this.progress = new ProgressStore(LEVEL_DEFINITIONS.length);
 
     this.state = 'start'; // 'start' | 'story' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
     this.hasSeenIntro = false;
     this.levelIndex = 0;
     this.level = createLevel(0);
-    this.player = new Player(this.level.spawn.x, this.level.spawn.y);
+    this.player = new Player(this.level.spawn?.x ?? 80, this.level.spawn?.y ?? 400);
 
     this.camera = { x: 0, y: 0 };
     this.shakeTimer = 0;
+    this.ruleTransitionTimer = 0;
+    this.ruleTransitionDuration = 2.4;
+    this.ruleFeedbackTimer = 0;
+    this.ruleFeedbackText = '';
     this.levelTime = 0;
     this.peakWind = 0;
     this.totalCoresCollected = 0;
@@ -68,6 +73,8 @@ export class Game {
     this.hoveredEquipment = null;
     this.selectedEquipment = null;
     this.engagedEquipment = null;
+    this.hoveredGridCell = null;
+    this.gridSuccessPending = false;
     this.dragTarget = null;
     this.dragLastWorld = null;
 
@@ -94,8 +101,20 @@ export class Game {
         this.audio.unlock();
         this.interactWithEquipment(false);
       },
+      onRuleAcknowledge: () => {
+        this.audio.playClick();
+        this.ruleTransitionTimer = 0;
+        this.ui.hideRuleChangeBanner();
+      },
       onTouchInput: (key, isDown, triggerKey) => {
         this.audio.unlock();
+        if (isDown && this.state === 'playing' && this.level?.isTutorialGrid) {
+          if (key === 'left') this._handleGridMove(-1, 0);
+          else if (key === 'right') this._handleGridMove(1, 0);
+          else if (key === 'jump') this._handleGridMove(0, -1);
+          else if (key === 'dash') this._handleGridMove(0, 1);
+          return;
+        }
         this.input[key] = isDown;
         if (isDown && triggerKey) {
           this.input[triggerKey] = true;
@@ -111,7 +130,7 @@ export class Game {
       },
     });
 
-    this.ui.populateLevels(LEVEL_DEFINITIONS);
+    this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
     this.ui.setMuted(this.audio.muted);
     this.ui.setSettingsUI({
       volume: this.audio.volume,
@@ -154,6 +173,14 @@ export class Game {
       }
 
       const world = this._clientToWorld(e.clientX, e.clientY);
+      if (this.level?.isTutorialGrid) {
+        const cell = this.level.getCellAtWorld(world.x, world.y);
+        this.hoveredGridCell = cell;
+        const isAdj = cell && Math.abs(cell.r - this.level.playerRow) + Math.abs(cell.c - this.level.playerCol) === 1;
+        this.canvas.style.cursor = isAdj ? 'pointer' : 'default';
+        return;
+      }
+
       this.hoveredEquipment = this._findInteractableAt(world.x, world.y);
       this.canvas.style.cursor = this.hoveredEquipment || this.dragTarget ? 'pointer' : 'default';
 
@@ -172,7 +199,35 @@ export class Game {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.state !== 'playing') return;
       this.audio.unlock();
+      if (this.ruleTransitionTimer > 0) {
+        this.ruleTransitionTimer = 0;
+        this.ui.hideRuleChangeBanner();
+        return;
+      }
+
       const world = this._clientToWorld(e.clientX, e.clientY);
+      if (this.level?.isTutorialGrid) {
+        if (this.gridSuccessPending) return;
+        const cell = this.level.getCellAtWorld(world.x, world.y);
+        if (cell) {
+          this._processGridMoveResult(this.level.tryMoveTo(cell.r, cell.c));
+        }
+        return;
+      }
+
+      for (const core of this.level.cores) {
+        if (core.containsPoint(world.x, world.y)) {
+          const dist = Math.hypot(
+            core.x - (this.player.x + this.player.w * 0.5),
+            core.y - (this.player.y + this.player.h * 0.5)
+          );
+          if (dist <= 185) {
+            this._handleTileTouch(core);
+            return;
+          }
+        }
+      }
+
       const hit = this._findInteractableAt(world.x, world.y);
       if (!hit) {
         this.engagedEquipment = null;
@@ -241,6 +296,18 @@ export class Game {
         return;
       }
 
+      if (this.state === 'playing' && this.level?.isTutorialGrid) {
+        if (this.ruleTransitionTimer > 0 && (e.code === 'Space' || e.code === 'Enter')) {
+          this.ruleTransitionTimer = 0;
+          this.ui.hideRuleChangeBanner();
+          return;
+        }
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') { this._handleGridMove(-1, 0); return; }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') { this._handleGridMove(1, 0); return; }
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') { this._handleGridMove(0, -1); return; }
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') { this._handleGridMove(0, 1); return; }
+      }
+
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = true;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') {
@@ -254,6 +321,11 @@ export class Game {
         this.input.down = true;
       }
       if (e.code === 'Space') {
+        if (this.state === 'playing' && this.ruleTransitionTimer > 0) {
+          this.ruleTransitionTimer = 0;
+          this.ui.hideRuleChangeBanner();
+          return;
+        }
         const interacted = this.interactWithEquipment(true);
         if (!interacted) {
           this.input.jump = true;
@@ -339,6 +411,7 @@ export class Game {
   }
 
   startLevel(index = 0) {
+    if (!this.progress.isUnlocked(index)) return;
     this.storyTutorial.stop();
     this.audio.playClick();
     this.levelIndex = index;
@@ -346,37 +419,174 @@ export class Game {
     this.sectorsCleared = 0;
     this.loadLevel(index, true);
     this.state = 'playing';
-    this.ui.showScreen('playing');
+    this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
   }
 
   loadLevel(index, fullResetLives = false) {
     this.levelIndex = index;
     this.level = createLevel(index);
-    if (fullResetLives) {
-      this.player.fullReset(this.level.spawn.x, this.level.spawn.y);
-    } else {
-      this.player.spawnX = this.level.spawn.x;
-      this.player.spawnY = this.level.spawn.y;
-      this.player.resetPosition(this.level.spawn.x, this.level.spawn.y);
+    if (!this.level.isTutorialGrid) {
+      if (fullResetLives) {
+        this.player.fullReset(this.level.spawn.x, this.level.spawn.y);
+      } else {
+        this.player.spawnX = this.level.spawn.x;
+        this.player.spawnY = this.level.spawn.y;
+        this.player.resetPosition(this.level.spawn.x, this.level.spawn.y);
+      }
     }
     this.particles.clear();
     this.nearestEquipment = null;
     this.hoveredEquipment = null;
+    this.hoveredGridCell = null;
+    this.gridSuccessPending = false;
     this.selectedEquipment = this.level.interactables[0] || null;
     this.engagedEquipment = null;
     this.dragTarget = null;
+    this.ruleTransitionTimer = 0;
+    this.ruleFeedbackTimer = 0;
+    this.ruleFeedbackText = '';
     this.levelTime = 0;
     this.peakWind = 0;
     this.camera.x = 0;
     this.camera.y = 0;
+    this.ui.hideRuleChangeBanner();
+    this._applyRuleChange(this.level.activeRule.id, this.level.stage, false);
     this._syncHUD();
+  }
+
+  _applyRuleChange(ruleId, stage, withGracePause = true) {
+    const rule = this.level.applyRule(ruleId, stage, withGracePause);
+    this.ui.updateRule(stage, this.level.totalStages, rule);
+
+    if (withGracePause) {
+      this.ruleTransitionTimer = this.ruleTransitionDuration;
+      this._clearInputs();
+      this.audio.playLevelComplete();
+      this.ui.showRuleChangeBanner(stage, rule, 1);
+      for (const core of this.level.cores) {
+        if (!core.collected && core.isValid) {
+          this.particles.emit(core.x, core.y, 10, {
+            color: '#facc15',
+            speedMin: 30,
+            speedMax: 95,
+            gravity: 0,
+          });
+        }
+      }
+    }
+  }
+
+  _handleTileTouch(core) {
+    if (core.collected) return;
+    if (core.isValid) {
+      core.collected = true;
+      this.totalCoresCollected += 1;
+      this.audio.playCollect();
+      this.particles.emit(core.x, core.y, 16, {
+        color: '#5eead4',
+        speedMin: 50,
+        speedMax: 160,
+        gravity: 80,
+      });
+    } else if (core.wrongFlashTimer <= 0) {
+      core.wrongFlashTimer = 0.6;
+      this.audio.playHit();
+      this.ruleFeedbackTimer = 1.6;
+      this.ruleFeedbackText = `Tile ${core.value} skipped — ${this.level.activeRule.title}!`;
+      this.particles.emit(core.x, core.y, 8, {
+        color: '#ef4444',
+        speedMin: 35,
+        speedMax: 100,
+        gravity: 40,
+      });
+    }
+  }
+
+  _handleGridMove(dc, dr) {
+    if (this.state !== 'playing' || !this.level?.isTutorialGrid) return;
+    if (this.ruleTransitionTimer > 0 || this.gridSuccessPending) return;
+    this._processGridMoveResult(this.level.tryMove(dc, dr));
+  }
+
+  _processGridMoveResult(res) {
+    if (!res) return;
+    if (res.moved) {
+      const center = this.level.getCellCenter(this.level.playerRow, this.level.playerCol);
+      this.audio.playClick();
+      this.particles.emit(center.x, center.y, 10, {
+        color: '#5eead4',
+        speedMin: 35,
+        speedMax: 110,
+        gravity: 30,
+      });
+
+      if (res.ruleChanged) {
+        this._applyRuleChange(res.ruleChanged.ruleId, res.ruleChanged.stage, true);
+      }
+
+      if (res.reachedExit) {
+        this.gridSuccessPending = true;
+        this.totalCoresCollected += 3;
+        this.audio.playLevelComplete();
+        this.particles.emit(center.x, center.y, 32, {
+          color: '#22c55e',
+          speedMin: 70,
+          speedMax: 230,
+          lifeMin: 0.4,
+          lifeMax: 1.0,
+          gravity: 40,
+        });
+      }
+      this._syncHUD();
+    } else if (res.invalid) {
+      this.audio.playHit();
+    }
+  }
+
+  _completeCurrentLevel() {
+    this.sectorsCleared = Math.max(this.sectorsCleared, this.levelIndex + 1);
+    this.audio.updateWindIntensity(0, false);
+
+    const { score, stars } = calculateLevelScore({
+      isTutorialGrid: Boolean(this.level.isTutorialGrid),
+      moves: this.level.moves || 0,
+      wrongMoves: this.level.wrongMoves || 0,
+      collectedCores: this.level.collectedCores,
+      balancedTowers: this.level.balancedTowers,
+      lives: this.player.lives,
+      timeSeconds: this.levelTime,
+    });
+
+    this.progress.recordCompletion(this.levelIndex, score, stars);
+    this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
+
+    if (this.levelIndex + 1 >= LEVEL_DEFINITIONS.length) {
+      this.state = 'victory';
+      this.ui.showScreen('victory', {
+        sectorsCleared: this.sectorsCleared,
+        totalSectors: LEVEL_DEFINITIONS.length,
+        totalCoresCollected: this.totalCoresCollected,
+      });
+    } else {
+      this.state = 'levelComplete';
+      this.ui.showScreen('levelComplete', {
+        sectorName: this.level.name,
+        score,
+        stars,
+        cores: this.level.collectedCores,
+        totalCores: this.level.totalCores,
+        time: this.levelTime,
+        unlimitedTime: Boolean(this.level.unlimitedTime),
+        peakWind: this.level.isTutorialGrid ? 100 : this.level.averageWindPercent,
+      });
+    }
   }
 
   restartCurrentLevel() {
     this.audio.playClick();
     this.loadLevel(this.levelIndex, true);
     this.state = 'playing';
-    this.ui.showScreen('playing');
+    this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
   }
 
   advanceLevel() {
@@ -384,7 +594,7 @@ export class Game {
     if (this.levelIndex + 1 < LEVEL_DEFINITIONS.length) {
       this.loadLevel(this.levelIndex + 1, false);
       this.state = 'playing';
-      this.ui.showScreen('playing');
+      this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
     } else {
       this.state = 'victory';
       this.ui.showScreen('victory', {
@@ -413,6 +623,9 @@ export class Game {
     this.audio.playClick();
     this._clearInputs();
     this.engagedEquipment = null;
+    this.ruleTransitionTimer = 0;
+    this.ui.hideRuleChangeBanner();
+    this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
     this.state = 'start';
     this.audio.updateWindIntensity(0, false);
     this.ui.showScreen('start');
@@ -433,7 +646,7 @@ export class Game {
   resumeGame() {
     this.audio.playClick();
     this.state = 'playing';
-    this.ui.showScreen('playing');
+    this.ui.showScreen('playing', { isTutorialGrid: Boolean(this.level.isTutorialGrid) });
   }
 
   toggleMute() {
@@ -602,6 +815,42 @@ export class Game {
       return;
     }
 
+    if (this.ruleFeedbackTimer > 0) {
+      this.ruleFeedbackTimer = Math.max(0, this.ruleFeedbackTimer - dt);
+    }
+
+    if (this.ruleTransitionTimer > 0) {
+      this.ruleTransitionTimer = Math.max(0, this.ruleTransitionTimer - dt);
+      this.ui.updateRuleBannerProgress(this.ruleTransitionTimer / this.ruleTransitionDuration);
+      if (this.level.isTutorialGrid) {
+        this.level.update(dt);
+      } else {
+        for (const cp of this.level.checkpoints) cp.update(dt);
+        for (const core of this.level.cores) core.update(dt);
+      }
+      this.particles.update(dt);
+      if (this.ruleTransitionTimer <= 0) {
+        this.ui.hideRuleChangeBanner();
+      }
+      this.input.jumpPressed = false;
+      this.input.dashPressed = false;
+      return;
+    }
+
+    if (this.level.isTutorialGrid) {
+      this.levelTime += dt;
+      this.facilityBackdrop.update(dt);
+      this.level.update(dt);
+      this.particles.update(dt);
+      this._syncHUD();
+
+      if (this.gridSuccessPending && this.level.successTimer <= 0) {
+        this.gridSuccessPending = false;
+        this._completeCurrentLevel();
+      }
+      return;
+    }
+
     this.levelTime += dt;
     this.facilityBackdrop.update(dt);
     this._updateEquipmentInteraction(dt);
@@ -613,6 +862,15 @@ export class Game {
     this.player.update(dt, playerInput, this.physics, this.level, this.particles, this.audio);
     this.particles.update(dt);
 
+    const playerCenterX = this.player.x + this.player.w * 0.5;
+    for (const cp of this.level.checkpoints) {
+      if (!cp.triggered && playerCenterX >= cp.x) {
+        cp.triggered = true;
+        this._applyRuleChange(cp.ruleId, cp.stage, true);
+        break;
+      }
+    }
+
     // Clear one-frame edge triggers
     this.input.jumpPressed = false;
     this.input.dashPressed = false;
@@ -620,18 +878,10 @@ export class Game {
     this.peakWind = Math.max(this.peakWind, this.player.localWindSpeed);
     this.audio.updateWindIntensity(clamp(this.player.localWindSpeed / 22, 0, 1), true);
 
-    // Collect cryo-cores
+    // Collect valid numbered cryo-tiles
     for (const core of this.level.cores) {
       if (core.hitsBody(this.player)) {
-        core.collected = true;
-        this.totalCoresCollected += 1;
-        this.audio.playCollect();
-        this.particles.emit(core.x, core.y, 16, {
-          color: '#5eead4',
-          speedMin: 50,
-          speedMax: 160,
-          gravity: 80,
-        });
+        this._handleTileTouch(core);
       }
     }
 
@@ -679,27 +929,8 @@ export class Game {
       this.level.isBeaconUnlocked &&
       this.level.goal.hitsBody(this.player)
     ) {
-      this.sectorsCleared = Math.max(this.sectorsCleared, this.levelIndex + 1);
       this.audio.playLevelComplete();
-      this.audio.updateWindIntensity(0, false);
-
-      if (this.levelIndex + 1 >= LEVEL_DEFINITIONS.length) {
-        this.state = 'victory';
-        this.ui.showScreen('victory', {
-          sectorsCleared: this.sectorsCleared,
-          totalSectors: LEVEL_DEFINITIONS.length,
-          totalCoresCollected: this.totalCoresCollected,
-        });
-      } else {
-        this.state = 'levelComplete';
-        this.ui.showScreen('levelComplete', {
-          sectorName: this.level.name,
-          cores: this.level.collectedCores,
-          totalCores: this.level.totalCores,
-          time: this.levelTime,
-          peakWind: this.peakWind,
-        });
-      }
+      this._completeCurrentLevel();
     }
 
     // Smooth camera tracking
@@ -789,6 +1020,13 @@ export class Game {
     // Ambient snowfall
     this._drawSnow(ctx);
 
+    if (this.level.isTutorialGrid) {
+      this.level.draw(ctx, this.hoveredGridCell);
+      this.particles.draw(ctx);
+      ctx.restore();
+      return;
+    }
+
     // World space transform with optional impact shake
     const shakeX = this.shakeTimer > 0 ? (Math.random() - 0.5) * 10 : 0;
     const shakeY = this.shakeTimer > 0 ? (Math.random() - 0.5) * 10 : 0;
@@ -838,11 +1076,17 @@ export class Game {
 
     ctx.restore();
 
-    // Subtle sector label in bottom-left of canvas
+    // Subtle sector label & wrong-tile reminder in bottom-left of canvas
     if (this.state === 'playing') {
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
       ctx.font = '600 12px "Segoe UI", sans-serif';
       ctx.fillText(this.level.name, 14, LOGICAL_HEIGHT - 12);
+
+      if (this.ruleFeedbackTimer > 0) {
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = '700 13px monospace';
+        ctx.fillText(this.ruleFeedbackText, 14, LOGICAL_HEIGHT - 30);
+      }
     }
 
     ctx.restore();

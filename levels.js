@@ -9,62 +9,67 @@ import {
   FrostValve,
   Platform,
   RotatingAnemometer,
+  RuleCheckpoint,
   WindZone,
 } from './obstacles.js';
+import { clamp, getArithmeticRule, lerp } from './physics.js';
+
+const DEFAULT_GRID_LAYOUT = [
+  [8, 5, 10, 12, 'EXIT'],
+  [3, 4, 10, 6, 8],
+  [2, 5, 7, 9, 4],
+  [7, 4, 8, 2, 15],
+  ['START', 2, 7, 11, 6],
+];
+
+const TUTORIAL_STAGE_META = {
+  1: {
+    ruleId: 'even',
+    headline: 'STAGE 1: EVEN NUMBERS',
+    explanation: 'Step only on EVEN numbers (2, 4, 6, 8, 10, 12). Follow the yellow arrow to Checkpoint 2.',
+    target: { r: 3, c: 1 },
+  },
+  2: {
+    ruleId: 'odd',
+    headline: 'STAGE 2: ODD NUMBERS',
+    explanation: 'New rule! Step on ODD numbers (1, 3, 5, 7, 9, 11). Follow the arrow to Checkpoint 3.',
+    target: { r: 2, c: 3 },
+  },
+  3: {
+    ruleId: 'mult3',
+    headline: 'STAGE 3: MULTIPLES OF 3',
+    explanation: 'Final rule! Step on MULTIPLES OF 3 (3, 6, 9, 12, 15) to reach EXIT at top-right!',
+    target: { r: 0, c: 4 },
+  },
+};
 
 export const LEVEL_DEFINITIONS = [
   {
-    name: 'Sector 01: Calibration Drift',
-    width: 1680,
+    name: 'Basic Wind Control',
+    difficulty: 'Easy',
+    isTutorialGrid: true,
+    width: 960,
     height: 540,
-    spawn: { x: 60, y: 420 },
-    ambientWind: { x: 25, y: 0 },
-    platforms: [
-      { x: 0, y: 480, w: 360, h: 60, kind: 'solid' },
-      { x: 430, y: 430, w: 210, h: 24, kind: 'solid' },
-      { x: 710, y: 360, w: 180, h: 24, kind: 'ice' },
-      { x: 960, y: 270, w: 200, h: 24, kind: 'solid' },
-      { x: 1240, y: 360, w: 160, h: 24, kind: 'ice' },
-      { x: 1440, y: 420, w: 240, h: 120, kind: 'solid' },
-    ],
-    windZones: [
-      { x: 650, y: 200, w: 110, h: 280, forceX: 40, forceY: -1750, controlledBy: { type: 'rotor', index: 0 } },
-      { x: 1170, y: 170, w: 110, h: 260, forceX: 160, forceY: -1500, controlledBy: { type: 'valve', index: 0 } },
-    ],
-    rotors: [
-      { id: 'r1a', label: 'ROTOR-1', x: 225, y: 446, rotorAngle: 255, windDirection: 180, windStrength: 1.15, windResistance: 0.15 },
-      { id: 'r1b', label: 'ROTOR-2', x: 1085, y: 236, rotorAngle: 80, windDirection: 0, windStrength: 1.18, windResistance: 0.15 },
-    ],
-    valves: [
-      { id: 'v1a', label: 'VALVE-1', x: 590, y: 408, openness: 0.85 },
-      { id: 'v1b', label: 'VALVE-2', x: 1030, y: 248, openness: 0.85 },
-    ],
-    towers: [
-      { id: 't1a', label: 'TOWER-1', x: 292, y: 388, rotorIndex: 0, valveIndex: 0, targetMin: 60, targetMax: 82 },
-      { id: 't1b', label: 'TOWER-2', x: 1116, y: 178, rotorIndex: 1, valveIndex: 1, targetMin: 60, targetMax: 82 },
-    ],
-    switches: [
-      { id: 's1', label: 'AUX-SW', x: 970, y: 236, active: false },
-    ],
-    spikes: [
-      { x: 520, y: 410, w: 42, h: 20, orientation: 'up' },
-    ],
-    anemometers: [],
-    emps: [],
-    cores: [
-      { x: 525, y: 365 },
-      { x: 705, y: 230 },
-      { x: 1060, y: 225 },
-      { x: 1320, y: 315 },
-    ],
-    goal: { x: 1550, y: 346 },
+    spawn: { x: 80, y: 400 },
+    ambientWind: { x: 18, y: 0 },
+    initialRuleId: 'even',
+    requiredCores: 3,
+    towers: [],
+    cores: [{ value: 2 }, { value: 4 }, { value: 5 }],
   },
   {
-    name: 'Sector 02: Glacial Shear',
+    name: 'Frost Fracture Challenge',
+    difficulty: 'Normal',
     width: 1920,
     height: 540,
     spawn: { x: 55, y: 410 },
     ambientWind: { x: -45, y: 0 },
+    initialRuleId: 'odd',
+    requiredCores: 4,
+    checkpoints: [
+      { x: 880, y: 300, stage: 2, ruleId: 'mult3' },
+      { x: 1440, y: 290, stage: 3, ruleId: 'mult4' },
+    ],
     platforms: [
       { x: 0, y: 470, w: 280, h: 70, kind: 'solid' },
       { x: 350, y: 420, w: 200, h: 22, kind: 'ice' },
@@ -101,19 +106,31 @@ export const LEVEL_DEFINITIONS = [
     ],
     emps: [],
     cores: [
-      { x: 450, y: 355 },
-      { x: 700, y: 305 },
-      { x: 970, y: 230 },
-      { x: 1495, y: 245 },
+      { x: 455, y: 355, value: 3 },
+      { x: 520, y: 355, value: 6 },
+      { x: 700, y: 305, value: 9 },
+      { x: 970, y: 230, value: 6 },
+      { x: 1220, y: 345, value: 10 },
+      { x: 1320, y: 320, value: 12 },
+      { x: 1500, y: 245, value: 8 },
+      { x: 1665, y: 315, value: 14 },
+      { x: 1755, y: 315, value: 16 },
     ],
     goal: { x: 1790, y: 286 },
   },
   {
-    name: 'Sector 03: Turbine Vortex',
+    name: 'The Frozen Wind Tunnel',
+    difficulty: 'Medium',
     width: 2100,
     height: 560,
     spawn: { x: 55, y: 420 },
     ambientWind: { x: 55, y: 0 },
+    initialRuleId: 'mult3',
+    requiredCores: 4,
+    checkpoints: [
+      { x: 810, y: 260, stage: 2, ruleId: 'even' },
+      { x: 1345, y: 250, stage: 3, ruleId: 'mult5' },
+    ],
     platforms: [
       { x: 0, y: 490, w: 260, h: 70, kind: 'solid' },
       { x: 330, y: 430, w: 160, h: 22, kind: 'solid' },
@@ -157,20 +174,31 @@ export const LEVEL_DEFINITIONS = [
       { x: 1145, y: 290, maxRadius: 82, period: 3.4, phase: 0.4 },
     ],
     cores: [
-      { x: 410, y: 360 },
-      { x: 635, y: 305 },
-      { x: 870, y: 215 },
-      { x: 1405, y: 205 },
-      { x: 1645, y: 295 },
+      { x: 410, y: 360, value: 6 },
+      { x: 470, y: 380, value: 8 },
+      { x: 635, y: 305, value: 9 },
+      { x: 870, y: 215, value: 12 },
+      { x: 1120, y: 295, value: 7 },
+      { x: 1210, y: 295, value: 14 },
+      { x: 1410, y: 200, value: 10 },
+      { x: 1610, y: 295, value: 12 },
+      { x: 1675, y: 295, value: 15 },
     ],
     goal: { x: 1960, y: 306 },
   },
   {
-    name: 'Sector 04: Sub-Zero Squall',
+    name: 'EMP Storm Survival',
+    difficulty: 'Hard',
     width: 2240,
     height: 580,
     spawn: { x: 50, y: 430 },
     ambientWind: { x: -75, y: 0 },
+    initialRuleId: 'mult4',
+    requiredCores: 4,
+    checkpoints: [
+      { x: 820, y: 440, stage: 2, ruleId: 'gt10' },
+      { x: 1560, y: 330, stage: 3, ruleId: 'odd' },
+    ],
     platforms: [
       { x: 0, y: 500, w: 250, h: 80, kind: 'solid' },
       { x: 320, y: 440, w: 140, h: 22, kind: 'crumble' },
@@ -220,20 +248,31 @@ export const LEVEL_DEFINITIONS = [
       { x: 1620, y: 295, maxRadius: 86, period: 3.3, phase: 0.2 },
     ],
     cores: [
-      { x: 390, y: 395 },
-      { x: 620, y: 300 },
-      { x: 875, y: 375 },
-      { x: 1360, y: 170 },
-      { x: 1850, y: 360 },
+      { x: 390, y: 395, value: 8 },
+      { x: 615, y: 300, value: 10 },
+      { x: 665, y: 325, value: 12 },
+      { x: 900, y: 375, value: 13 },
+      { x: 1110, y: 275, value: 6 },
+      { x: 1365, y: 170, value: 15 },
+      { x: 1645, y: 285, value: 7 },
+      { x: 1850, y: 355, value: 12 },
+      { x: 1895, y: 355, value: 19 },
     ],
     goal: { x: 2110, y: 286 },
   },
   {
-    name: 'Sector 05: Eye of the Cryo-Storm',
+    name: 'The Ultimate Cryo Core',
+    difficulty: 'Expert',
     width: 2440,
     height: 600,
     spawn: { x: 55, y: 450 },
     ambientWind: { x: 95, y: 0 },
+    initialRuleId: 'prime',
+    requiredCores: 4,
+    checkpoints: [
+      { x: 1010, y: 360, stage: 2, ruleId: 'mult3' },
+      { x: 1730, y: 310, stage: 3, ruleId: 'gt10' },
+    ],
     platforms: [
       { x: 0, y: 520, w: 240, h: 80, kind: 'solid' },
       { x: 310, y: 450, w: 140, h: 22, kind: 'ice' },
@@ -287,21 +326,599 @@ export const LEVEL_DEFINITIONS = [
       { x: 1795, y: 265, maxRadius: 88, period: 2.9, phase: 1.5 },
     ],
     cores: [
-      { x: 380, y: 380 },
-      { x: 595, y: 325 },
-      { x: 820, y: 210 },
-      { x: 1305, y: 190 },
-      { x: 1555, y: 145 },
-      { x: 2030, y: 350 },
+      { x: 380, y: 380, value: 5 },
+      { x: 595, y: 325, value: 9 },
+      { x: 820, y: 210, value: 11 },
+      { x: 1295, y: 190, value: 12 },
+      { x: 1555, y: 145, value: 14 },
+      { x: 1605, y: 145, value: 18 },
+      { x: 1810, y: 265, value: 15 },
+      { x: 2015, y: 350, value: 8 },
+      { x: 2070, y: 350, value: 21 },
     ],
     goal: { x: 2300, y: 276 },
   },
 ];
 
+/**
+ * Verifies that a 5x5 tutorial layout has a valid sequential path across all 3 stages:
+ * START(4,0) ->[even] CP2(3,1) ->[odd] CP3(2,3) ->[mult3] EXIT(0,4).
+ */
+export function validateTutorialBoard(layout) {
+  if (!Array.isArray(layout) || layout.length !== 5 || layout.some((r) => !Array.isArray(r) || r.length !== 5)) {
+    return false;
+  }
+  if (layout[4][0] !== 'START' || layout[0][4] !== 'EXIT') return false;
+
+  const canReach = (startR, startC, goalR, goalC, ruleFn, allowExit = false) => {
+    const visited = new Set([`${startR},${startC}`]);
+    const queue = [[startR, startC]];
+    const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+    while (queue.length > 0) {
+      const [r, c] = queue.shift();
+      if (r === goalR && c === goalC) return true;
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr < 0 || nr >= 5 || nc < 0 || nc >= 5) continue;
+        const key = `${nr},${nc}`;
+        if (visited.has(key)) continue;
+        const val = layout[nr][nc];
+        const ok =
+          val === 'START' ||
+          (val === 'EXIT' ? allowExit : typeof val === 'number' && ruleFn(val));
+        if (!ok) continue;
+        visited.add(key);
+        queue.push([nr, nc]);
+      }
+    }
+    return false;
+  };
+
+  const evenFn = getArithmeticRule('even').test;
+  const oddFn = getArithmeticRule('odd').test;
+  const mult3Fn = getArithmeticRule('mult3').test;
+
+  return (
+    canReach(4, 0, 3, 1, evenFn, false) &&
+    canReach(3, 1, 2, 3, oddFn, false) &&
+    canReach(2, 3, 0, 4, mult3Fn, true)
+  );
+}
+
+export class TutorialGridLevel {
+  constructor(def, index = 0) {
+    this.index = index;
+    this.name = `Level ${index + 1}: ${def.name}`;
+    this.isTutorialGrid = true;
+    this.unlimitedTime = true;
+    this.width = 960;
+    this.height = 540;
+    this.ambientWind = { x: 18, y: 0 };
+
+    this.rows = 5;
+    this.cols = 5;
+    this.boardX = 56;
+    this.boardY = 74;
+    this.cellSize = 72;
+    this.gap = 6;
+
+    const candidate = def.gridLayout || DEFAULT_GRID_LAYOUT;
+    this.layout = validateTutorialBoard(candidate) ? candidate : DEFAULT_GRID_LAYOUT;
+
+    this.stage = 1;
+    this.totalStages = 3;
+    this.activeRule = getArithmeticRule('even');
+
+    this.playerRow = 4;
+    this.playerCol = 0;
+    const startCenter = this.getCellCenter(4, 0);
+    this.visualX = startCenter.x;
+    this.visualY = startCenter.y;
+    this.spinnerAngle = 0;
+
+    this.moves = 0;
+    this.wrongMoves = 0;
+    this.time = 0;
+    this.checkpoint2Done = false;
+    this.checkpoint3Done = false;
+    this.reachedExit = false;
+    this.successTimer = 0;
+    this.feedbackText = '';
+    this.feedbackTimer = 0;
+
+    this.cores = [];
+    this.towers = [];
+    this.rotors = [];
+    this.valves = [];
+    this.switches = [];
+    this.interactables = [];
+    this.checkpoints = [];
+    this.spikes = [];
+    this.anemometers = [];
+    this.emps = [];
+
+    this.grid = this.layout.map((rowArr, r) =>
+      rowArr.map((val, c) => ({
+        r,
+        c,
+        value: val,
+        visited: r === 4 && c === 0,
+        newlyValidTimer: 0,
+        wrongFlashTimer: 0,
+      }))
+    );
+
+    this._refreshValidHighlights(false);
+  }
+
+  get collectedCores() {
+    return this.stage;
+  }
+
+  get totalCores() {
+    return this.totalStages;
+  }
+
+  get balancedTowers() {
+    return this.reachedExit ? 1 : 0;
+  }
+
+  get totalTowers() {
+    return 1;
+  }
+
+  get averageWindPercent() {
+    return this.reachedExit ? 100 : Math.round((this.stage / this.totalStages) * 75);
+  }
+
+  getCellRect(r, c) {
+    const stride = this.cellSize + this.gap;
+    return {
+      x: this.boardX + c * stride,
+      y: this.boardY + r * stride,
+      w: this.cellSize,
+      h: this.cellSize,
+    };
+  }
+
+  getCellCenter(r, c) {
+    const rect = this.getCellRect(r, c);
+    return { x: rect.x + rect.w * 0.5, y: rect.y + rect.h * 0.5 };
+  }
+
+  getCellAtWorld(wx, wy) {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const rect = this.getCellRect(r, c);
+        if (wx >= rect.x && wx <= rect.x + rect.w && wy >= rect.y && wy <= rect.y + rect.h) {
+          return this.grid[r][c];
+        }
+      }
+    }
+    return null;
+  }
+
+  isCellValid(r, c) {
+    if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) return false;
+    const cell = this.grid[r][c];
+    if (cell.value === 'START' || cell.visited) return true;
+    if (cell.value === 'EXIT') return this.stage >= 3;
+    return this.activeRule.test(cell.value);
+  }
+
+  _refreshValidHighlights(pulseNew = true) {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.grid[r][c];
+        if (typeof cell.value === 'number' && this.activeRule.test(cell.value) && !cell.visited) {
+          if (pulseNew) cell.newlyValidTimer = 2.6;
+        }
+      }
+    }
+  }
+
+  applyRule(ruleId, stage, animateHighlight = true) {
+    this.stage = stage;
+    this.activeRule = getArithmeticRule(ruleId);
+    this._refreshValidHighlights(animateHighlight);
+    return this.activeRule;
+  }
+
+  tryMove(dc, dr) {
+    return this.tryMoveTo(this.playerRow + dr, this.playerCol + dc);
+  }
+
+  tryMoveTo(targetR, targetC) {
+    if (this.reachedExit) return { moved: false };
+    if (targetR < 0 || targetR >= this.rows || targetC < 0 || targetC >= this.cols) {
+      return { moved: false };
+    }
+    const dist = Math.abs(targetR - this.playerRow) + Math.abs(targetC - this.playerCol);
+    if (dist !== 1) return { moved: false };
+
+    const cell = this.grid[targetR][targetC];
+    if (!this.isCellValid(targetR, targetC)) {
+      this.wrongMoves += 1;
+      cell.wrongFlashTimer = 0.6;
+      this.feedbackTimer = 2.0;
+      this.feedbackText = cell.value === 'EXIT'
+        ? 'Reach Checkpoint 3 first to unlock EXIT!'
+        : `Tile ${cell.value} is invalid! Rule: ${this.activeRule.title}.`;
+      return { moved: false, invalid: true, cell };
+    }
+
+    this.playerRow = targetR;
+    this.playerCol = targetC;
+    cell.visited = true;
+    this.moves += 1;
+    this.feedbackTimer = 0;
+
+    let ruleChanged = null;
+    if (targetR === 3 && targetC === 1 && !this.checkpoint2Done) {
+      this.checkpoint2Done = true;
+      ruleChanged = { stage: 2, ruleId: 'odd' };
+    } else if (targetR === 2 && targetC === 3 && !this.checkpoint3Done) {
+      this.checkpoint3Done = true;
+      ruleChanged = { stage: 3, ruleId: 'mult3' };
+    }
+
+    const reachedExit = cell.value === 'EXIT';
+    if (reachedExit) {
+      this.reachedExit = true;
+      this.successTimer = 1.5;
+    }
+
+    return { moved: true, cell, ruleChanged, reachedExit };
+  }
+
+  getNextHintStep() {
+    if (this.reachedExit) return null;
+    const goal = TUTORIAL_STAGE_META[this.stage].target;
+    if (this.playerRow === goal.r && this.playerCol === goal.c) return null;
+
+    const queue = [[this.playerRow, this.playerCol, null]];
+    const seen = new Set([`${this.playerRow},${this.playerCol}`]);
+    const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+
+    while (queue.length > 0) {
+      const [r, c, firstStep] = queue.shift();
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        const key = `${nr},${nc}`;
+        if (seen.has(key) || !this.isCellValid(nr, nc)) continue;
+        const step = firstStep || { r: nr, c: nc };
+        if (nr === goal.r && nc === goal.c) {
+          return { fromR: this.playerRow, fromC: this.playerCol, toR: step.r, toC: step.c };
+        }
+        seen.add(key);
+        queue.push([nr, nc, step]);
+      }
+    }
+    return null;
+  }
+
+  update(dt) {
+    this.time += dt;
+    this.spinnerAngle += 4.5 * dt;
+
+    const target = this.getCellCenter(this.playerRow, this.playerCol);
+    this.visualX = lerp(this.visualX, target.x, clamp(14 * dt, 0, 1));
+    this.visualY = lerp(this.visualY, target.y, clamp(14 * dt, 0, 1));
+
+    if (this.feedbackTimer > 0) this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+    if (this.successTimer > 0) this.successTimer = Math.max(0, this.successTimer - dt);
+
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.grid[r][c];
+        if (cell.newlyValidTimer > 0) cell.newlyValidTimer = Math.max(0, cell.newlyValidTimer - dt);
+        if (cell.wrongFlashTimer > 0) cell.wrongFlashTimer = Math.max(0, cell.wrongFlashTimer - dt);
+      }
+    }
+  }
+
+  draw(ctx, hoveredCell = null) {
+    const totalSize = this.cols * this.cellSize + (this.cols - 1) * this.gap;
+    const pulse = 0.55 + 0.45 * Math.sin(this.time * 4);
+    const hint = this.getNextHintStep();
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 16, 30, 0.86)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(this.boardX - 14, this.boardY - 14, totalSize + 28, totalSize + 28, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.grid[r][c];
+        const rect = this.getCellRect(r, c);
+        const isStart = cell.value === 'START';
+        const isExit = cell.value === 'EXIT';
+        const isRuleMatch = typeof cell.value === 'number' && this.activeRule.test(cell.value);
+        const isNextHint = hint && hint.toR === r && hint.toC === c;
+        const isAdjacent = Math.abs(r - this.playerRow) + Math.abs(c - this.playerCol) === 1;
+        const isHovered = hoveredCell === cell && isAdjacent;
+
+        let fill = '#0b1829';
+        let stroke = '#334155';
+        let textColor = '#64748b';
+
+        if (cell.wrongFlashTimer > 0) {
+          fill = '#450a0a';
+          stroke = '#ef4444';
+          textColor = '#fecaca';
+        } else if (isStart) {
+          fill = '#0c2d48';
+          stroke = '#38bdf8';
+          textColor = '#e0f2fe';
+        } else if (isExit) {
+          fill = this.stage >= 3 ? '#064e3b' : '#172536';
+          stroke = this.stage >= 3 ? '#22c55e' : '#64748b';
+          textColor = this.stage >= 3 ? '#bbf7d0' : '#94a3b8';
+        } else if (cell.visited) {
+          fill = '#0a2e36';
+          stroke = 'rgba(94, 234, 212, 0.5)';
+          textColor = '#99f6e4';
+        } else if (isRuleMatch) {
+          fill = '#073b2f';
+          stroke = cell.newlyValidTimer > 0 ? '#facc15' : '#22c55e';
+          textColor = '#f0fdfa';
+        }
+
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = isHovered ? '#facc15' : stroke;
+        ctx.lineWidth = isRuleMatch || isStart || isExit || isHovered ? 2.4 : 1.4;
+        ctx.beginPath();
+        ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        if (cell.newlyValidTimer > 0 && isRuleMatch && !cell.visited) {
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.4 + 0.5 * pulse})`;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4);
+        }
+
+        if (isNextHint && !this.reachedExit) {
+          ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + 0.45 * pulse})`;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8);
+          ctx.setLineDash([]);
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = textColor;
+        ctx.font = isStart || isExit ? '800 13px monospace' : '800 20px monospace';
+        ctx.fillText(String(cell.value), rect.x + rect.w * 0.5, rect.y + rect.h * 0.5);
+
+        if (r === 3 && c === 1) {
+          ctx.font = '700 9px monospace';
+          ctx.fillStyle = this.checkpoint2Done ? '#5eead4' : '#facc15';
+          ctx.fillText(this.checkpoint2Done ? 'CP-2 ✓' : 'CP-2', rect.x + rect.w * 0.5, rect.y + rect.h - 10);
+        } else if (r === 2 && c === 3) {
+          ctx.font = '700 9px monospace';
+          ctx.fillStyle = this.checkpoint3Done ? '#5eead4' : '#facc15';
+          ctx.fillText(this.checkpoint3Done ? 'CP-3 ✓' : 'CP-3', rect.x + rect.w * 0.5, rect.y + rect.h - 10);
+        }
+      }
+    }
+
+    if (hint && !this.reachedExit) {
+      const from = this.getCellCenter(hint.fromR, hint.fromC);
+      const to = this.getCellCenter(hint.toR, hint.toC);
+      const angle = Math.atan2(to.y - from.y, to.x - from.x);
+      const bob = Math.sin(this.time * 6) * 4;
+      const ax = (from.x + to.x) * 0.5 + Math.cos(angle) * bob;
+      const ay = (from.y + to.y) * 0.5 + Math.sin(angle) * bob;
+
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#041322';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-4, -10);
+      ctx.lineTo(-1, -4);
+      ctx.lineTo(-13, -4);
+      ctx.lineTo(-13, 4);
+      ctx.lineTo(-1, 4);
+      ctx.lineTo(-4, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    this._drawGridProbe(ctx);
+    this._drawTutorialPanel(ctx);
+
+    if (this.reachedExit) {
+      const exitCenter = this.getCellCenter(0, 4);
+      const progress = clamp(1 - this.successTimer / 1.5, 0, 1);
+      const ringR = 16 + progress * 140;
+      ctx.strokeStyle = `rgba(94, 234, 212, ${1 - progress * 0.7})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(exitCenter.x, exitCenter.y, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(4, 18, 34, 0.9)';
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(110, 225, 290, 74, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#22c55e';
+      ctx.font = '800 18px "Segoe UI", sans-serif';
+      ctx.fillText('EXIT REACHED!', 255, 254);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '600 12px monospace';
+      ctx.fillText(`Completed in ${this.moves} moves`, 255, 278);
+    }
+
+    ctx.restore();
+  }
+
+  _drawGridProbe(ctx) {
+    const x = this.visualX;
+    const y = this.visualY;
+    ctx.save();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0f2942';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(x - 13, y - 12, 26, 26, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5eead4';
+    ctx.beginPath();
+    ctx.roundRect(x - 6, y - 5, 12, 6, 3);
+    ctx.fill();
+
+    const cupOff = Math.cos(this.spinnerAngle) * 9;
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 12);
+    ctx.lineTo(x, y - 19);
+    ctx.moveTo(x - cupOff, y - 19);
+    ctx.lineTo(x + cupOff, y - 19);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawTutorialPanel(ctx) {
+    const px = 472;
+    const py = 60;
+    const pw = 442;
+    const ph = 412;
+    const stageMeta = TUTORIAL_STAGE_META[this.stage];
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(6, 19, 34, 0.9)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pw, ph, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+    ctx.strokeStyle = 'rgba(34, 197, 94, 0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(px + 20, py + 18, 250, 24, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5eead4';
+    ctx.font = '700 11px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('LEVEL 1 TUTORIAL • EASY • TIME: ∞', px + 34, py + 34);
+
+    ctx.fillStyle = '#f0f9ff';
+    ctx.font = '800 18px "Segoe UI", sans-serif';
+    ctx.fillText('Reach EXIT at Top-Right', px + 20, py + 70);
+
+    ctx.fillStyle = 'rgba(15, 35, 58, 0.8)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.beginPath();
+    ctx.roundRect(px + 20, py + 86, pw - 40, 74, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 11px monospace';
+    ctx.fillText('HOW TO MOVE', px + 32, py + 106);
+    ctx.fillStyle = '#dbeafe';
+    ctx.font = '500 13px "Segoe UI", sans-serif';
+    ctx.fillText('• Press Arrow Keys or W / A / S / D to step 1 tile.', px + 32, py + 128);
+    ctx.fillText('• Or click any adjacent glowing green tile directly.', px + 32, py + 148);
+
+    ctx.fillStyle = 'rgba(14, 38, 62, 0.9)';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(px + 20, py + 174, pw - 40, 108, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.font = '800 14px monospace';
+    ctx.fillText(stageMeta.headline, px + 32, py + 200);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '500 13px "Segoe UI", sans-serif';
+    this._drawWrappedText(ctx, stageMeta.explanation, px + 32, py + 224, pw - 64, 19);
+
+    const steps = [
+      { s: 1, label: 'Stage 1: Even' },
+      { s: 2, label: 'Stage 2: Odd' },
+      { s: 3, label: 'Stage 3: ×3 → EXIT' },
+    ];
+    steps.forEach((st, idx) => {
+      const sy = py + 306 + idx * 24;
+      const done = this.stage > st.s || (st.s === 3 && this.reachedExit);
+      const active = this.stage === st.s && !this.reachedExit;
+      ctx.fillStyle = done ? '#22c55e' : active ? '#facc15' : '#475569';
+      ctx.beginPath();
+      ctx.arc(px + 32, sy - 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = done ? '#86efac' : active ? '#fde047' : '#94a3b8';
+      ctx.font = active ? '700 12px monospace' : '600 12px monospace';
+      ctx.fillText(st.label, px + 46, sy);
+    });
+
+    ctx.fillStyle = this.feedbackTimer > 0 ? '#fca5a5' : '#94a3b8';
+    ctx.font = '700 12px monospace';
+    const footerMsg = this.feedbackTimer > 0
+      ? this.feedbackText
+      : `MOVES: ${this.moves}   •   GREEN TILES = VALID   •   NO TIME LIMIT`;
+    ctx.fillText(footerMsg, px + 20, py + ph - 16);
+    ctx.restore();
+  }
+
+  _drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let line = '';
+    let cy = y;
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        ctx.fillText(line, x, cy);
+        line = word;
+        cy += lineHeight;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, x, cy);
+  }
+}
+
 export class Level {
   constructor(def, index) {
     this.index = index;
-    this.name = def.name;
+    this.name = `Level ${index + 1}: ${def.name}`;
+    this.isTutorialGrid = false;
     this.width = def.width;
     this.height = def.height;
     this.spawn = { ...def.spawn };
@@ -316,8 +933,28 @@ export class Level {
     this.valves = (def.valves || []).map((v) => new FrostValve(v));
     this.towers = (def.towers || []).map((t) => new AnemometerTower(t));
     this.switches = (def.switches || []).map((s) => new CryoSwitch(s));
+    this.checkpoints = (def.checkpoints || []).map((cp) => new RuleCheckpoint(cp));
     this.cores = def.cores.map((c) => new CryoCore(c));
     this.goal = new BeaconGoal(def.goal);
+
+    this.requiredCores = def.requiredCores ?? Math.max(1, Math.floor(this.cores.length * 0.5));
+    this.stage = 1;
+    this.totalStages = 1 + this.checkpoints.length;
+    this.activeRule = getArithmeticRule(def.initialRuleId || 'even');
+    this._syncTileValidity(false);
+  }
+
+  _syncTileValidity(animateHighlight = true) {
+    for (const core of this.cores) {
+      core.setValid(this.activeRule.test(core.value), animateHighlight);
+    }
+  }
+
+  applyRule(ruleId, stage, animateHighlight = true) {
+    this.stage = stage;
+    this.activeRule = getArithmeticRule(ruleId);
+    this._syncTileValidity(animateHighlight);
+    return this.activeRule;
   }
 
   get interactables() {
@@ -329,7 +966,7 @@ export class Level {
   }
 
   get totalCores() {
-    return this.cores.length;
+    return this.requiredCores;
   }
 
   get balancedTowers() {
@@ -386,6 +1023,7 @@ export class Level {
     for (const plat of this.platforms) plat.update(dt);
     for (const anem of this.anemometers) anem.update(dt);
     for (const emp of this.emps) emp.update(dt);
+    for (const cp of this.checkpoints) cp.update(dt);
     for (const core of this.cores) core.update(dt);
     this.goal.update(dt, this.isBeaconUnlocked);
   }
@@ -398,6 +1036,7 @@ export class Level {
       t.drawConduit(ctx, this.rotors[t.rotorIndex], valve);
     }
     for (const plat of this.platforms) plat.draw(ctx);
+    for (const cp of this.checkpoints) cp.draw(ctx);
     for (const t of this.towers) t.draw(ctx);
     for (const spike of this.spikes) spike.draw(ctx);
     for (const item of this.interactables) {
@@ -423,5 +1062,9 @@ export class Level {
 
 export function createLevel(index) {
   const safeIndex = Math.max(0, Math.min(LEVEL_DEFINITIONS.length - 1, index));
-  return new Level(LEVEL_DEFINITIONS[safeIndex], safeIndex);
+  const def = LEVEL_DEFINITIONS[safeIndex];
+  if (def.isTutorialGrid) {
+    return new TutorialGridLevel(def, safeIndex);
+  }
+  return new Level(def, safeIndex);
 }

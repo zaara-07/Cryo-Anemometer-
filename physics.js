@@ -8,6 +8,88 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 
 export const normalizeAngleDeg = (deg) => ((deg % 360) + 360) % 360;
 
+const isPrime = (n) => {
+  if (n < 2) return false;
+  for (let i = 2; i * i <= n; i++) {
+    if (n % i === 0) return false;
+  }
+  return true;
+};
+
+export const ARITHMETIC_RULES = {
+  even: {
+    id: 'even',
+    title: 'Select even numbers',
+    hint: '2, 4, 6, 8, 10, 12...',
+    test: (n) => n % 2 === 0,
+  },
+  odd: {
+    id: 'odd',
+    title: 'Select odd numbers',
+    hint: '1, 3, 5, 7, 9, 11...',
+    test: (n) => Math.abs(n % 2) === 1,
+  },
+  mult3: {
+    id: 'mult3',
+    title: 'Select multiples of 3',
+    hint: '3, 6, 9, 12, 15, 18...',
+    test: (n) => n % 3 === 0,
+  },
+  mult4: {
+    id: 'mult4',
+    title: 'Select multiples of 4',
+    hint: '4, 8, 12, 16, 20...',
+    test: (n) => n % 4 === 0,
+  },
+  mult5: {
+    id: 'mult5',
+    title: 'Select multiples of 5',
+    hint: '5, 10, 15, 20, 25...',
+    test: (n) => n % 5 === 0,
+  },
+  gt10: {
+    id: 'gt10',
+    title: 'Select numbers > 10',
+    hint: '11, 12, 13, 14, 15...',
+    test: (n) => n > 10,
+  },
+  prime: {
+    id: 'prime',
+    title: 'Select prime numbers',
+    hint: '2, 3, 5, 7, 11, 13...',
+    test: (n) => isPrime(n),
+  },
+};
+
+export function getArithmeticRule(ruleId) {
+  return ARITHMETIC_RULES[ruleId] || ARITHMETIC_RULES.even;
+}
+
+/**
+ * Deterministic level score and 1-3 star rating calculation.
+ */
+export function calculateLevelScore({
+  isTutorialGrid = false,
+  moves = 0,
+  wrongMoves = 0,
+  collectedCores = 0,
+  balancedTowers = 0,
+  lives = 3,
+  timeSeconds = 0,
+}) {
+  if (isTutorialGrid) {
+    const extraMoves = Math.max(0, moves - 8);
+    const score = Math.max(200, Math.round(1000 - extraMoves * 45 - wrongMoves * 80));
+    const stars = wrongMoves === 0 && moves <= 10 ? 3 : wrongMoves <= 2 && moves <= 15 ? 2 : 1;
+    return { score, stars };
+  }
+
+  const raw = 800 + collectedCores * 120 + balancedTowers * 150 + lives * 100 - Math.floor(timeSeconds * 4);
+  const score = Math.max(300, Math.round(raw));
+  const stars = lives >= 3 && timeSeconds <= 85 ? 3 : lives >= 2 ? 2 : 1;
+  return { score, stars };
+}
+
 /**
  * Deterministic wind-speed calculation for a cup rotor connected to an anemometer tower.
  */
