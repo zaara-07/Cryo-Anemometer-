@@ -29,6 +29,7 @@ const TUTORIAL_STAGE_META = {
 
 const LEVEL_DEFINITIONS = [
   {
+    id: 1,
     name: 'Basic Wind Control',
     difficulty: 'Easy',
     isTrainingRoom: true,
@@ -67,6 +68,7 @@ const LEVEL_DEFINITIONS = [
     goal: null,
   },
   {
+    id: 2,
     name: 'Frost Fracture Challenge',
     difficulty: 'Medium',
     environmentLabel: 'CRYOGENIC STORAGE VAULT',
@@ -127,6 +129,7 @@ const LEVEL_DEFINITIONS = [
     goal: null,
   },
   {
+    id: 3,
     name: 'The Frozen Wind Tunnel',
     difficulty: 'Medium-Hard',
     environmentLabel: 'UNDERGROUND WIND TUNNEL',
@@ -315,6 +318,7 @@ const LEVEL_DEFINITIONS = [
     goal: null,
   },
   {
+    id: 4,
     name: 'EMP Storm Survival',
     difficulty: 'Hard',
     environmentLabel: 'HIGH-SECURITY CRYOGENIC CHAMBER',
@@ -427,6 +431,7 @@ const LEVEL_DEFINITIONS = [
     goal: null,
   },
   {
+    id: 5,
     name: 'The Ultimate Cryo Core',
     difficulty: 'Very Hard',
     environmentLabel: 'CENTRAL CRYOGENIC POWER CORE',

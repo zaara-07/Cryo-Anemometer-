@@ -88,6 +88,9 @@ class Game {
       onStart: () => this.startLevel(0),
       onOpenStory: () => this.openStoryIntro(),
       onSelectLevel: (idx) => this.startLevel(idx),
+      onOpenLevels: () => {
+        this.ui.populateLevels(LEVEL_DEFINITIONS, this.progress);
+      },
       onMenuNavigate: () => this.audio.playClick(),
       onResume: () => this.resumeGame(),
       onRestartLevel: () => this.restartCurrentLevel(),

@@ -629,6 +629,7 @@ class StoryTutorialController {
 }
 
 const PROGRESS_STORAGE_KEY = 'cryo_anemometer_progress_v1';
+const WINDOW_NAME_PROGRESS_PREFIX = '__CRYO_ANEMOMETER_PROGRESS__=';
 
 const formatStars = (stars = 0) => {
   const s = Math.max(0, Math.min(3, Math.round(stars)));
@@ -636,7 +637,7 @@ const formatStars = (stars = 0) => {
 };
 
 /**
- * Persists level unlock state, completion status, best score, and star ratings in localStorage.
+ * Persists level unlock state, completion status, best score, best time, and star ratings in localStorage.
  */
 class ProgressStore {
   constructor(totalLevels = 5) {
@@ -645,53 +646,141 @@ class ProgressStore {
   }
 
   _defaultData() {
-    return { unlockedCount: 1, levels: {} };
+    return {
+      unlockedCount: 1,
+      unlockedLevels: [1],
+      completedLevels: [],
+      levels: {},
+    };
+  }
+
+  _readRawStorage() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+      if (raw) return raw;
+    } catch {
+      // Fall through to window.name fallback when localStorage is restricted
+    }
+    try {
+      if (typeof window !== 'undefined' && typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PROGRESS_PREFIX)) {
+        return window.name.slice(WINDOW_NAME_PROGRESS_PREFIX.length);
+      }
+    } catch {
+      // Ignore fallback read failures
+    }
+    return null;
+  }
+
+  _normalizeData(parsed) {
+    if (!parsed || typeof parsed !== 'object') return this._defaultData();
+    const levels = {};
+    let highestCompletedIdx = -1;
+
+    if (parsed.levels && typeof parsed.levels === 'object') {
+      for (const [key, rec] of Object.entries(parsed.levels)) {
+        const idx = Number(key);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= this.totalLevels || !rec || typeof rec !== 'object') {
+          continue;
+        }
+        const completed = Boolean(rec.completed);
+        if (completed && idx > highestCompletedIdx) {
+          highestCompletedIdx = idx;
+        }
+        const parsedTime = Number(rec.bestTime);
+        levels[idx] = {
+          id: idx + 1,
+          completed,
+          bestScore: Math.max(0, Math.round(Number(rec.bestScore) || 0)),
+          stars: Math.max(0, Math.min(3, Math.round(Number(rec.stars) || 0))),
+          bestTime: Number.isFinite(parsedTime) && parsedTime > 0 ? Number(parsedTime.toFixed(1)) : null,
+        };
+      }
+    }
+
+    if (Array.isArray(parsed.completedLevels)) {
+      for (const lvlId of parsed.completedLevels) {
+        const idx = Math.round(Number(lvlId)) - 1;
+        if (Number.isInteger(idx) && idx >= 0 && idx < this.totalLevels) {
+          if (idx > highestCompletedIdx) highestCompletedIdx = idx;
+          levels[idx] = {
+            id: idx + 1,
+            bestScore: 0,
+            stars: 0,
+            bestTime: null,
+            ...(levels[idx] || {}),
+            completed: true,
+          };
+        }
+      }
+    }
+
+    let highestUnlockedIdx = 0;
+    if (Array.isArray(parsed.unlockedLevels)) {
+      for (const lvlId of parsed.unlockedLevels) {
+        const idx = Math.round(Number(lvlId)) - 1;
+        if (Number.isInteger(idx) && idx >= 0 && idx < this.totalLevels && idx > highestUnlockedIdx) {
+          highestUnlockedIdx = idx;
+        }
+      }
+    }
+
+    const rawUnlocked = Math.round(Number(parsed.unlockedCount) || 1);
+    const minUnlockedFromCompleted = highestCompletedIdx >= 0 ? Math.min(this.totalLevels, highestCompletedIdx + 2) : 1;
+    const minUnlockedFromArray = highestUnlockedIdx + 1;
+    const unlockedCount = Math.max(
+      1,
+      minUnlockedFromCompleted,
+      minUnlockedFromArray,
+      Math.min(this.totalLevels, rawUnlocked)
+    );
+
+    const unlockedLevels = [];
+    for (let id = 1; id <= unlockedCount; id++) {
+      unlockedLevels.push(id);
+    }
+
+    const completedLevels = Object.keys(levels)
+      .map((k) => Number(k))
+      .filter((idx) => levels[idx] && levels[idx].completed)
+      .sort((a, b) => a - b)
+      .map((idx) => idx + 1);
+
+    return {
+      unlockedCount,
+      unlockedLevels,
+      completedLevels,
+      levels,
+    };
   }
 
   _load() {
     try {
-      const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+      const raw = this._readRawStorage();
       if (!raw) return this._defaultData();
-      const parsed = JSON.parse(raw);
-      const levels = {};
-      let highestCompletedIdx = -1;
-
-      if (parsed.levels && typeof parsed.levels === 'object') {
-        for (const [key, rec] of Object.entries(parsed.levels)) {
-          const idx = Number(key);
-          if (!Number.isInteger(idx) || idx < 0 || idx >= this.totalLevels || !rec || typeof rec !== 'object') {
-            continue;
-          }
-          const completed = Boolean(rec.completed);
-          if (completed && idx > highestCompletedIdx) {
-            highestCompletedIdx = idx;
-          }
-          const parsedTime = Number(rec.bestTime);
-          levels[idx] = {
-            completed,
-            bestScore: Math.max(0, Math.round(Number(rec.bestScore) || 0)),
-            stars: Math.max(0, Math.min(3, Math.round(Number(rec.stars) || 0))),
-            bestTime: Number.isFinite(parsedTime) && parsedTime > 0 ? Number(parsedTime.toFixed(1)) : null,
-          };
-        }
-      }
-
-      const rawUnlocked = Math.round(Number(parsed.unlockedCount) || 1);
-      const minUnlocked = highestCompletedIdx >= 0 ? Math.min(this.totalLevels, highestCompletedIdx + 2) : 1;
-      return {
-        unlockedCount: Math.max(minUnlocked, Math.min(this.totalLevels, rawUnlocked)),
-        levels,
-      };
+      return this._normalizeData(JSON.parse(raw));
     } catch {
       return this._defaultData();
     }
   }
 
+  reload() {
+    this.data = this._load();
+    return this.data;
+  }
+
   _save() {
+    const serialized = JSON.stringify(this.data);
     try {
-      localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(this.data));
+      localStorage.setItem(PROGRESS_STORAGE_KEY, serialized);
     } catch {
       // Ignore storage failures in restricted contexts
+    }
+    try {
+      if (typeof window !== 'undefined') {
+        window.name = WINDOW_NAME_PROGRESS_PREFIX + serialized;
+      }
+    } catch {
+      // Ignore fallback write failures
     }
   }
 
@@ -702,6 +791,13 @@ class ProgressStore {
     } catch {
       // Ignore storage failures in restricted contexts
     }
+    try {
+      if (typeof window !== 'undefined' && typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PROGRESS_PREFIX)) {
+        window.name = '';
+      }
+    } catch {
+      // Ignore fallback clear failures
+    }
     this._save();
     return this.data;
   }
@@ -711,11 +807,16 @@ class ProgressStore {
   }
 
   isUnlocked(index) {
-    return Number.isInteger(index) && index >= 0 && index < this.totalLevels && index < this.data.unlockedCount;
+    if (!Number.isInteger(index) || index < 0 || index >= this.totalLevels) return false;
+    return (
+      index < this.data.unlockedCount ||
+      (Array.isArray(this.data.unlockedLevels) && this.data.unlockedLevels.includes(index + 1))
+    );
   }
 
   getLevelRecord(index) {
     return {
+      id: index + 1,
       completed: false,
       bestScore: 0,
       stars: 0,
@@ -725,6 +826,7 @@ class ProgressStore {
   }
 
   recordCompletion(index, score, stars, timeSeconds = null) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.totalLevels) return this.data;
     const prev = this.getLevelRecord(index);
     const validTime = Number.isFinite(timeSeconds) && timeSeconds > 0 ? Number(timeSeconds.toFixed(1)) : null;
     const bestTime = validTime === null
@@ -734,15 +836,25 @@ class ProgressStore {
         : validTime;
 
     this.data.levels[index] = {
+      id: index + 1,
       completed: true,
       bestScore: Math.max(prev.bestScore || 0, Math.round(score)),
       stars: Math.max(prev.stars || 0, Math.min(3, Math.round(stars))),
       bestTime,
     };
-    this.data.unlockedCount = Math.max(
-      this.data.unlockedCount,
+
+    const nextUnlockedCount = Math.max(
+      this.data.unlockedCount || 1,
       Math.min(this.totalLevels, index + 2)
     );
+    this.data.unlockedCount = nextUnlockedCount;
+    this.data.unlockedLevels = Array.from({ length: nextUnlockedCount }, (_, i) => i + 1);
+    this.data.completedLevels = Object.keys(this.data.levels)
+      .map((k) => Number(k))
+      .filter((idx) => this.data.levels[idx] && this.data.levels[idx].completed)
+      .sort((a, b) => a - b)
+      .map((idx) => idx + 1);
+
     this._save();
     return this.data;
   }
@@ -1035,17 +1147,26 @@ class UIManager {
   }
 
   populateLevels(levels, progressStore) {
+    if (levels) this._levelsRef = levels;
+    if (progressStore) this._progressRef = progressStore;
+    const list = levels || this._levelsRef || [];
+    const store = progressStore || this._progressRef;
+
     this.levelGrid.innerHTML = '';
-    levels.forEach((lvl, idx) => {
-      const unlocked = progressStore ? progressStore.isUnlocked(idx) : idx === 0;
-      const rec = progressStore ? progressStore.getLevelRecord(idx) : { completed: false, bestScore: 0, stars: 0 };
+    list.forEach((lvl, idx) => {
+      const unlocked = store ? store.isUnlocked(idx) : idx === 0;
+      const rec = store ? store.getLevelRecord(idx) : { completed: false, bestScore: 0, stars: 0 };
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `level-card${unlocked ? '' : ' is-locked'}`;
       btn.disabled = !unlocked;
+      btn.dataset.levelIndex = String(idx);
+      btn.dataset.levelId = String(lvl.id || idx + 1);
+      btn.dataset.unlocked = unlocked ? 'true' : 'false';
+      btn.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
 
-      const statusLabel = rec.completed ? 'Completed ✓' : unlocked ? 'Unlocked' : 'Locked 🔒';
+      const statusLabel = rec.completed ? 'Completed ✓' : unlocked ? 'UNLOCKED' : 'LOCKED 🔒';
       const statusClass = rec.completed ? 'status-done' : unlocked ? 'status-open' : 'status-locked';
       const bestScoreVal = rec.bestScore > 0 ? String(rec.bestScore) : '0';
       const bestText = rec.completed || rec.bestScore > 0 || rec.bestTime > 0
@@ -1085,6 +1206,13 @@ class UIManager {
   openSubscreen(name, { keepHudVisible = false, promptReset = false } = {}) {
     this.handlers.onMenuNavigate();
     this.activeMenuSubscreen = name;
+    if (name === 'levels') {
+      if (this.handlers.onOpenLevels) {
+        this.handlers.onOpenLevels();
+      } else if (this._levelsRef) {
+        this.populateLevels(this._levelsRef, this._progressRef);
+      }
+    }
     this._setPanelVisible(this.screens.start, false);
     if (!keepHudVisible) {
       this._setPanelVisible(this.screens.paused, false);
