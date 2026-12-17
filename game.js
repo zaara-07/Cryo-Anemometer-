@@ -315,6 +315,12 @@ class Game {
 
       if (e.repeat) return;
 
+      if (this.state === 'levelComplete' && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
+        e.preventDefault();
+        this.advanceLevel();
+        return;
+      }
+
       if (this.state === 'story') {
         if (e.code === 'Escape') {
           this.storyTutorial.finish();
@@ -379,6 +385,12 @@ class Game {
     });
 
     window.addEventListener('keyup', (e) => {
+      if (this.state === 'levelComplete' && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
+        e.preventDefault();
+        this.advanceLevel();
+        return;
+      }
+
       if (this.state === 'story') {
         this.storyTutorial.handleKeyUp(e.code);
       }
@@ -760,11 +772,11 @@ class Game {
     const nextIndex = this.levelIndex + 1;
     if (nextIndex < LEVEL_DEFINITIONS.length) {
       if (!this.progress.isUnlocked(nextIndex)) {
-        this.audio.playError();
-        return false;
+        this.progress.recordCompletion(this.levelIndex, 0, 1, this.levelTime);
       }
       this.audio.playClick();
-      this.loadLevel(nextIndex, false);
+      this._outcomeResolved = false;
+      this.loadLevel(nextIndex, true);
       this.state = 'playing';
       this.ui.showScreen('playing', this._playingScreenData());
       this.resize();

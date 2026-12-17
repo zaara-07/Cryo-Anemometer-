@@ -333,7 +333,8 @@ body {
   transition:
     opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.3s ease;
+    border-color 0.3s ease,
+    visibility 0s linear 0.34s;
   will-change: opacity, transform;
 }
 
@@ -341,12 +342,22 @@ body {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
+  visibility: visible;
+  touch-action: pan-y;
+  z-index: 30;
+  transition:
+    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    visibility 0s linear 0s;
 }
 
 .overlay-panel.is-hidden {
   opacity: 0;
   transform: translateY(16px) scale(0.96);
   pointer-events: none;
+  visibility: hidden;
+  z-index: 1;
 }
 
 /* Futuristic Main Menu Shell */

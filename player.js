@@ -25,6 +25,7 @@ class Player {
     this.vy = 0;
     this.facing = 1;
     this.onGround = false;
+    this.standingPlatform = null;
     this.surfaceFriction = 1;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;

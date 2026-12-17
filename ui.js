@@ -925,6 +925,7 @@ class UIManager {
     this.completeTime = document.getElementById('complete-time');
     this.completeWind = document.getElementById('complete-wind');
     this.completeBreakdown = document.getElementById('complete-breakdown');
+    this.btnNextLevel = document.getElementById('btn-next-level');
 
     this.endBadge = document.getElementById('end-badge');
     this.endTitle = document.getElementById('end-title');
@@ -1021,7 +1022,13 @@ class UIManager {
     document.getElementById('btn-resume').addEventListener('click', () => this.handlers.onResume());
     document.getElementById('btn-restart-level').addEventListener('click', () => this.handlers.onRestartLevel());
     document.getElementById('btn-quit-menu').addEventListener('click', () => this.handlers.onMainMenu());
-    document.getElementById('btn-next-level').addEventListener('click', () => this.handlers.onNextLevel());
+    if (this.btnNextLevel) {
+      this.btnNextLevel.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.handlers.onNextLevel();
+      });
+    }
     document.getElementById('btn-replay-level').addEventListener('click', () => this.handlers.onRestartLevel());
     document.getElementById('btn-complete-menu').addEventListener('click', () => this.handlers.onMainMenu());
     document.getElementById('btn-end-restart-level').addEventListener('click', () => this.handlers.onRestartLevel());
@@ -1343,6 +1350,10 @@ class UIManager {
       this.completeTime.textContent = data.unlimitedTime ? 'Unlimited' : `${data.time.toFixed(1)}s`;
       this.completeWind.textContent = `${Math.round(data.peakWind)}%`;
       this._renderBreakdown(this.completeBreakdown, data.breakdown);
+      if (this.btnNextLevel) {
+        this.btnNextLevel.disabled = false;
+        this.btnNextLevel.classList.remove('hidden');
+      }
       this.screens.levelComplete.classList.add('is-win');
       this._setPanelVisible(this.screens.levelComplete, true);
     } else if (state === 'victory' || state === 'gameOver') {
