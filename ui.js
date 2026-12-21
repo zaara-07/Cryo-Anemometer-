@@ -1526,6 +1526,7 @@ class UIManager {
     levelName = '',
     objectiveText = '',
     timeSeconds = 0,
+    isCountdown = false,
     unlimitedTime = false,
     score = 0,
     stars = 1,
@@ -1558,8 +1559,9 @@ class UIManager {
       if (unlimitedTime) {
         this.hudTimer.textContent = 'UNLIMITED';
       } else {
-        const mins = Math.floor(timeSeconds / 60);
-        const secs = Math.floor(timeSeconds % 60);
+        const displaySecs = isCountdown ? Math.ceil(Math.max(0, timeSeconds)) : Math.floor(Math.max(0, timeSeconds));
+        const mins = Math.floor(displaySecs / 60);
+        const secs = displaySecs % 60;
         this.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
       }
     }

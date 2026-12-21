@@ -790,9 +790,11 @@ class Game {
       const def = LEVEL_DEFINITIONS[nextIndex];
       const energyText = def.isTrainingRoom
         ? '100% (No Drain)'
-        : def.hasEnergyLimit
-          ? `100% (${def.energyMaxSeconds}s Limit)`
-          : '100% (Rechargeable)';
+        : def.timeLimitSeconds
+          ? `100% (${def.timeLimitSeconds}s Limit)`
+          : def.hasEnergyLimit
+            ? `100% (${def.energyMaxSeconds}s Limit)`
+            : '100% (Rechargeable)';
       this.state = 'levelIntro';
       this.ui.showScreen('levelIntro', {
         levelNumber: nextIndex + 1,
@@ -1510,6 +1512,21 @@ class Game {
     }
     if (this.state !== 'playing' || this._outcomeResolved) return;
 
+    // Time limit expiration (Levels 3, 4, 5)
+    if (
+      this.level.timeLimitSeconds > 0 &&
+      !this.level.coreSequenceActive &&
+      this.levelTime >= this.level.timeLimitSeconds
+    ) {
+      this.audio.playHit();
+      this._failCurrentLevel({
+        reason: 'The sector time limit expired before calibration completed.',
+        badge: 'TIME EXPIRED',
+        energyDepleted: false,
+      });
+      return;
+    }
+
     // Energy depletion level failure (all active non-training sectors)
     if (
       !this.level.isTrainingRoom &&
@@ -1654,12 +1671,18 @@ class Game {
       null
     );
 
+    const hasCountdown = Number.isFinite(this.level.timeLimitSeconds) && this.level.timeLimitSeconds > 0;
+    const displayTimeSeconds = hasCountdown
+      ? Math.max(0, this.level.timeLimitSeconds - this.levelTime)
+      : this.levelTime;
+
     this.ui.updateHUD({
       levelIndex: this.levelIndex,
       totalLevels: LEVEL_DEFINITIONS.length,
       levelName: this.level.name,
       objectiveText: this._getObjectiveSummary(),
-      timeSeconds: this.levelTime,
+      timeSeconds: displayTimeSeconds,
+      isCountdown: hasCountdown,
       unlimitedTime: Boolean(this.level.unlimitedTime),
       score,
       stars,

@@ -143,7 +143,8 @@ const LEVEL_DEFINITIONS = [
     backdropTheme: 'underground_tunnel',
     hasSimultaneousObjective: true,
     hasEnergyLimit: true,
-    energyMaxSeconds: 135,
+    energyMaxSeconds: 180,
+    timeLimitSeconds: 180,
     width: 2120,
     height: 560,
     spawn: { x: 52, y: 420 },
@@ -335,7 +336,8 @@ const LEVEL_DEFINITIONS = [
     hasHoldObjective: true,
     requiredHoldSeconds: 5.0,
     hasEnergyLimit: true,
-    energyMaxSeconds: 150,
+    energyMaxSeconds: 210,
+    timeLimitSeconds: 210,
     width: 2440,
     height: 580,
     spawn: { x: 52, y: 440 },
@@ -448,6 +450,7 @@ const LEVEL_DEFINITIONS = [
     objectiveText: 'Stabilize all 6 towers and activate the Central Power Core.',
     backdropTheme: 'power_core',
     requiresCoreActivation: true,
+    timeLimitSeconds: 240,
     width: 2920,
     height: 580,
     spawn: { x: 52, y: 440 },
@@ -1224,6 +1227,9 @@ class Level {
     this.coreSequenceDuration = 3.6;
     this.hasEnergyLimit = Boolean(def.hasEnergyLimit);
     this.energyMaxSeconds = def.energyMaxSeconds ?? 120;
+    this.timeLimitSeconds = Number.isFinite(def.timeLimitSeconds) && def.timeLimitSeconds > 0
+      ? def.timeLimitSeconds
+      : null;
     this.energyMax = def.energyMax ?? 100;
     this.energy = this.energyMax;
     this.hasEnergyBar = true;
