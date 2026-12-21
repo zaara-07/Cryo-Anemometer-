@@ -1722,7 +1722,7 @@ class EMPPulse extends Obstacle {
     this.shutdownDuration = shutdownDuration;
     this.shutdownRadius = shutdownRadius;
     this.active = false;
-    this.isWarning = false;
+    this.warningActive = false;
     this.justWarned = false;
     this.justDischarged = false;
     this.disabled = false;
@@ -1739,7 +1739,6 @@ class EMPPulse extends Obstacle {
     this.justDischarged = false;
     if (this.disabled) {
       this.active = false;
-      this.isWarning = false;
       this.warningActive = false;
       this.dangerActive = false;
       this.currentRadius = 0;
@@ -1766,17 +1765,16 @@ class EMPPulse extends Obstacle {
 
     if (this.timer >= activeChargeTime) {
       this.active = true;
-      this.isWarning = false;
+      this.warningActive = false;
       if (!wasActive) this.justDischarged = true;
       const t = (this.timer - activeChargeTime) / this.pulseDuration;
       this.currentRadius = t * this.maxRadius;
     } else {
       this.active = false;
       this.currentRadius = 0;
-      this.isWarning = this.timer >= activeWarnStart;
-      if (this.isWarning && !wasWarning) this.justWarned = true;
+      this.warningActive = this.timer >= activeWarnStart;
+      if (this.warningActive && !wasWarning) this.justWarned = true;
     }
-    this.warningActive = this.isWarning;
     this.dangerActive = this.active && !this.disabled;
   }
 
