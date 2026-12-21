@@ -13,7 +13,7 @@ class Game {
     this.facilityBackdrop = new CryoFacilityBackdrop(LOGICAL_WIDTH, LOGICAL_HEIGHT);
     this.progress = new ProgressStore(LEVEL_DEFINITIONS.length);
 
-    this.state = 'start'; // 'start' | 'story' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
+    this.state = 'start'; // 'start' | 'story' | 'levelIntro' | 'playing' | 'paused' | 'levelComplete' | 'victory' | 'gameOver'
     this.hasSeenIntro = this.progress.completedCount > 0 || this.progress.data.unlockedCount > 1;
     this.levelIndex = 0;
     this.level = createLevel(0);
@@ -93,6 +93,7 @@ class Game {
       },
       onMenuNavigate: () => this.audio.playClick(),
       onResume: () => this.resumeGame(),
+      onStartLoadedLevel: () => this.startLoadedLevel(),
       onRestartLevel: () => this.restartCurrentLevel(),
       onNextLevel: () => this.advanceLevel(),
       onRetryGame: () => this.startNewGame(),
@@ -321,6 +322,20 @@ class Game {
         return;
       }
 
+      if (this.state === 'levelIntro') {
+        if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+          e.preventDefault();
+          this.startLoadedLevel();
+          return;
+        }
+        if (e.code === 'Escape') {
+          e.preventDefault();
+          this.returnToMenu();
+          return;
+        }
+        return;
+      }
+
       if (this.state === 'story') {
         if (e.code === 'Escape') {
           this.storyTutorial.finish();
@@ -385,12 +400,6 @@ class Game {
     });
 
     window.addEventListener('keyup', (e) => {
-      if (this.state === 'levelComplete' && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
-        e.preventDefault();
-        this.advanceLevel();
-        return;
-      }
-
       if (this.state === 'story') {
         this.storyTutorial.handleKeyUp(e.code);
       }
@@ -717,6 +726,7 @@ class Game {
       const nextIndex = this.levelIndex + 1;
       const unlockedNextLevelNum = this.progress.isUnlocked(nextIndex) ? nextIndex + 1 : null;
       this.ui.showScreen('levelComplete', {
+        levelNumber: this.levelIndex + 1,
         sectorName: this.level.name,
         unlockedNextLevelNum,
         score,
@@ -777,10 +787,27 @@ class Game {
       this.audio.playClick();
       this._outcomeResolved = false;
       this.loadLevel(nextIndex, true);
-      this.state = 'playing';
-      this.ui.showScreen('playing', this._playingScreenData());
+      const def = LEVEL_DEFINITIONS[nextIndex];
+      const energyText = def.isTrainingRoom
+        ? '100% (No Drain)'
+        : def.hasEnergyLimit
+          ? `100% (${def.energyMaxSeconds}s Limit)`
+          : '100% (Rechargeable)';
+      this.state = 'levelIntro';
+      this.ui.showScreen('levelIntro', {
+        levelNumber: nextIndex + 1,
+        totalLevels: LEVEL_DEFINITIONS.length,
+        title: def.name,
+        environmentLabel: def.environmentLabel || this.level.environmentLabel,
+        description: def.description || '',
+        objectiveText: def.objectiveText || 'Stabilize all wind towers.',
+        difficulty: def.difficulty || 'Normal',
+        energyText,
+        hideRuleAndCores: Boolean(this.level.isTowerOnlyLevel),
+        hasEnergyLimit: Boolean(this.level.hasEnergyBar || this.level.hasEnergyLimit),
+        hasEmp: Boolean(this.level.emps && this.level.emps.length > 0),
+      });
       this.resize();
-      this._triggerLevelTransition(this.level.name);
       return true;
     } else {
       this.audio.playClick();
@@ -794,6 +821,17 @@ class Game {
       });
       return true;
     }
+  }
+
+  startLoadedLevel() {
+    if (this.state !== 'levelIntro') return false;
+    this.audio.playClick();
+    this._clearInputs();
+    this.state = 'playing';
+    this.ui.showScreen('playing', this._playingScreenData());
+    this.resize();
+    this._triggerLevelTransition(this.level.name);
+    return true;
   }
 
   _clearInputs() {

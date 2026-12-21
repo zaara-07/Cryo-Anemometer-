@@ -909,12 +909,22 @@ class UIManager {
       settings: document.getElementById('screen-settings'),
       credits: document.getElementById('screen-credits'),
       paused: document.getElementById('screen-pause'),
+      levelIntro: document.getElementById('screen-level-intro'),
       levelComplete: document.getElementById('screen-level-complete'),
       end: document.getElementById('screen-end'),
     };
 
     this.levelGrid = document.getElementById('level-grid');
     this.pauseSectorName = document.getElementById('pause-sector-name');
+    this.introBadge = document.getElementById('intro-badge');
+    this.introTitle = document.getElementById('intro-title');
+    this.introEnv = document.getElementById('intro-env');
+    this.introDesc = document.getElementById('intro-desc');
+    this.introObjective = document.getElementById('intro-objective');
+    this.introDifficulty = document.getElementById('intro-difficulty');
+    this.introEnergy = document.getElementById('intro-energy');
+    this.btnStartLevelReady = document.getElementById('btn-start-level-ready');
+    this.btnIntroMenu = document.getElementById('btn-intro-menu');
     this.completeUnlockBadge = document.getElementById('complete-unlock-badge');
     this.completeTitle = document.getElementById('complete-title');
     this.completeSectorName = document.getElementById('complete-sector-name');
@@ -1022,6 +1032,18 @@ class UIManager {
     document.getElementById('btn-resume').addEventListener('click', () => this.handlers.onResume());
     document.getElementById('btn-restart-level').addEventListener('click', () => this.handlers.onRestartLevel());
     document.getElementById('btn-quit-menu').addEventListener('click', () => this.handlers.onMainMenu());
+    if (this.btnStartLevelReady) {
+      this.btnStartLevelReady.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.handlers.onStartLoadedLevel) {
+          this.handlers.onStartLoadedLevel();
+        }
+      });
+    }
+    if (this.btnIntroMenu) {
+      this.btnIntroMenu.addEventListener('click', () => this.handlers.onMainMenu());
+    }
     if (this.btnNextLevel) {
       this.btnNextLevel.addEventListener('click', (e) => {
         e.preventDefault();
@@ -1331,13 +1353,38 @@ class UIManager {
     } else if (state === 'paused') {
       this.pauseSectorName.textContent = data.sectorName || '';
       this._setPanelVisible(this.screens.paused, true);
+    } else if (state === 'levelIntro') {
+      if (this.introBadge) {
+        this.introBadge.textContent = `LEVEL ${data.levelNumber || 1} OF ${data.totalLevels || 5}`;
+      }
+      if (this.introTitle) {
+        this.introTitle.textContent = data.title || 'Sector Calibration';
+      }
+      if (this.introEnv) {
+        this.introEnv.textContent = data.environmentLabel || 'CRYO FACILITY';
+      }
+      if (this.introDesc) {
+        this.introDesc.textContent = data.description || '';
+      }
+      if (this.introObjective) {
+        this.introObjective.textContent = data.objectiveText || 'Stabilize all wind towers.';
+      }
+      if (this.introDifficulty) {
+        this.introDifficulty.textContent = data.difficulty || 'Normal';
+      }
+      if (this.introEnergy) {
+        this.introEnergy.textContent = data.energyText || '100%';
+      }
+      this._setPanelVisible(this.screens.levelIntro, true);
     } else if (state === 'levelComplete') {
       if (this.completeUnlockBadge) {
         this.completeUnlockBadge.textContent = data.unlockedNextLevelNum
           ? `LEVEL ${data.unlockedNextLevelNum} UNLOCKED`
           : 'BEACON CALIBRATED';
       }
-      this.completeTitle.textContent = 'Level Completed!';
+      this.completeTitle.textContent = data.levelNumber
+        ? `LEVEL ${data.levelNumber} COMPLETED!`
+        : 'Level Completed!';
       if (this.completeSectorName) {
         this.completeSectorName.textContent = data.sectorName || '';
       }
@@ -1350,7 +1397,19 @@ class UIManager {
       this.completeTime.textContent = data.unlimitedTime ? 'Unlimited' : `${data.time.toFixed(1)}s`;
       this.completeWind.textContent = `${Math.round(data.peakWind)}%`;
       this._renderBreakdown(this.completeBreakdown, data.breakdown);
-      if (this.btnNextLevel) {
+      if (this.btnStartLevelReady) {
+      this.btnStartLevelReady.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.handlers.onStartLoadedLevel) {
+          this.handlers.onStartLoadedLevel();
+        }
+      });
+    }
+    if (this.btnIntroMenu) {
+      this.btnIntroMenu.addEventListener('click', () => this.handlers.onMainMenu());
+    }
+    if (this.btnNextLevel) {
         this.btnNextLevel.disabled = false;
         this.btnNextLevel.classList.remove('hidden');
       }

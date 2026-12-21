@@ -8,6 +8,7 @@ function init() {
   }
 
   const game = new Game(canvas);
+  window.game = game;
 
   window.addEventListener('resize', () => game.resize());
   window.addEventListener('orientationchange', () => {
