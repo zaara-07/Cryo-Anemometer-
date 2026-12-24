@@ -532,6 +532,10 @@ class Game {
     if (!this.level.isTowerOnlyLevel) {
       this._applyRuleChange(this.level.activeRule.id, this.level.stage, false);
     }
+    if (this.level.startHint) {
+      this.ruleFeedbackText = this.level.startHint;
+      this.ruleFeedbackTimer = 7.0;
+    }
     this._syncHUD();
   }
 

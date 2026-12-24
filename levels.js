@@ -143,8 +143,14 @@ const LEVEL_DEFINITIONS = [
     backdropTheme: 'underground_tunnel',
     hasSimultaneousObjective: true,
     hasEnergyLimit: true,
+<<<<<<< HEAD
     energyMaxSeconds: 180,
     timeLimitSeconds: 180,
+=======
+    energyMaxSeconds: 135,
+    leakDrainRate: 0.35,
+    startHint: 'Close BYPASS-A and BYPASS-B to stop the energy leak.',
+>>>>>>> 0324080 ( correcting  enery level)
     width: 2120,
     height: 560,
     spawn: { x: 52, y: 420 },
@@ -300,8 +306,8 @@ const LEVEL_DEFINITIONS = [
       { id: 'v3b', label: 'VALVE-2', x: 895, y: 408, openness: 0.40 },
       { id: 'v3c', label: 'VALVE-3', x: 1575, y: 378, openness: 0.38 },
       { id: 'v3d', label: 'VALVE-4', x: 1905, y: 298, openness: 0.36 },
-      { id: 'v3b1', label: 'BYPASS-A', x: 700, y: 408, openness: 0.85 },
-      { id: 'v3b2', label: 'BYPASS-B', x: 1410, y: 378, openness: 0.85 },
+      { id: 'v3b1', label: 'BYPASS-A', x: 700, y: 408, openness: 0.70 },
+      { id: 'v3b2', label: 'BYPASS-B', x: 1410, y: 378, openness: 0.70 },
     ],
     towers: [
       { id: 't3a', label: 'TOWER-1', x: 335, y: 388, rotorIndex: 0, valveIndex: 0, targetMin: 58, targetMax: 84 },
@@ -1233,6 +1239,8 @@ class Level {
     this.energyMax = def.energyMax ?? 100;
     this.energy = this.energyMax;
     this.hasEnergyBar = true;
+    this.leakDrainRate = def.leakDrainRate ?? 1.45;
+    this.startHint = def.startHint || '';
     this.passiveDrainPerSec = def.isTrainingRoom
       ? 0
       : this.hasEnergyLimit
@@ -1488,7 +1496,7 @@ class Level {
       });
       towerEfficiency[wp.towerIndex] = eff;
       if (wp.leakOpenness > 0.12) {
-        wastedWindDrain += 1.45 * wp.leakOpenness;
+        wastedWindDrain += this.leakDrainRate * wp.leakOpenness;
       }
     }
 
