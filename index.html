@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>CRYO ANEMOMETER — Restore the Frozen Wind System</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div id="app">
     <header id="hud" class="hud hidden" aria-label="Game Status">
@@ -38,7 +41,8 @@
           <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound (M)">
             🔊
           </button>
-          <button id="btn-hud-restart" class="icon-btn" type="button" aria-label="Restart Level" title="Restart Level (R)">
+          <button id="btn-hud-restart" class="icon-btn" type="button" aria-label="Restart Level"
+            title="Restart Level (R)">
             ↻
           </button>
           <button id="btn-hud-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings">
@@ -166,7 +170,8 @@
         </section>
 
         <!-- Story Intro & Interactive Tutorial Overlay -->
-        <section id="screen-story" class="overlay-card story-card overlay-panel is-hidden" aria-label="Story Introduction and Tutorial">
+        <section id="screen-story" class="overlay-card story-card overlay-panel is-hidden"
+          aria-label="Story Introduction and Tutorial">
           <div class="story-header">
             <span id="story-badge" class="badge">STORY BRIEFING</span>
             <button id="btn-story-skip" class="btn btn-ghost btn-compact" type="button">Skip Intro ✕</button>
@@ -190,7 +195,8 @@
         </section>
 
         <!-- Level Selection Overlay -->
-        <section id="screen-levels" class="overlay-card levels-card overlay-panel is-hidden" aria-label="Level Selection">
+        <section id="screen-levels" class="overlay-card levels-card overlay-panel is-hidden"
+          aria-label="Level Selection">
           <div class="badge">SECTOR DEPLOYMENT</div>
           <h2>Level Selection</h2>
           <p class="subtitle">Select a cryogenic wind tunnel sector to calibrate.</p>
@@ -211,14 +217,18 @@
           </p>
           <div class="controls-grid">
             <div class="control-item"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Steer Probe</span></div>
-            <div class="control-item"><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> <span>Jump &amp; Air Thruster</span></div>
+            <div class="control-item"><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> <span>Jump &amp; Air
+                Thruster</span></div>
             <div class="control-item"><kbd>Shift</kbd> / <kbd>K</kbd> <span>Cryo-Dash Burst</span></div>
             <div class="control-item"><kbd>P</kbd> / <kbd>R</kbd> <span>Pause / Quick Retry</span></div>
           </div>
           <div class="legend-grid">
-            <div class="legend-item"><span class="legend-swatch swatch-core"></span>Collect all Cryo-Cores to unlock the exit Beacon</div>
-            <div class="legend-item"><span class="legend-swatch swatch-wind"></span>Use glowing Wind Streams to gain lift and cross chasms</div>
-            <div class="legend-item"><span class="legend-swatch swatch-hazard"></span>Avoid spinning Anemometer Blades and Cryo-Spikes</div>
+            <div class="legend-item"><span class="legend-swatch swatch-core"></span>Collect all Cryo-Cores to unlock the
+              exit Beacon</div>
+            <div class="legend-item"><span class="legend-swatch swatch-wind"></span>Use glowing Wind Streams to gain
+              lift and cross chasms</div>
+            <div class="legend-item"><span class="legend-swatch swatch-hazard"></span>Avoid spinning Anemometer Blades
+              and Cryo-Spikes</div>
           </div>
           <div class="actions">
             <button id="btn-open-tutorial" class="btn btn-primary" type="button">Interactive Tutorial</button>
@@ -268,14 +278,18 @@
             </div>
             <div class="setting-row setting-row-danger">
               <span>Saved Game Data</span>
-              <button id="btn-reset-progress" class="btn btn-danger-ghost btn-compact" type="button">Reset All Progress</button>
+              <button id="btn-reset-progress" class="btn btn-danger-ghost btn-compact" type="button">Reset All
+                Progress</button>
             </div>
           </div>
-          <div id="reset-confirm-box" class="reset-confirm-box hidden" role="alertdialog" aria-labelledby="reset-confirm-title">
+          <div id="reset-confirm-box" class="reset-confirm-box hidden" role="alertdialog"
+            aria-labelledby="reset-confirm-title">
             <p id="reset-confirm-title" class="reset-confirm-title">Reset all saved progress?</p>
-            <p class="reset-confirm-desc">This will erase unlocked levels, completed levels, best scores, best times, and star ratings. Music and sound settings will stay saved.</p>
+            <p class="reset-confirm-desc">This will erase unlocked levels, completed levels, best scores, best times,
+              and star ratings. Music and sound settings will stay saved.</p>
             <div class="actions">
-              <button id="btn-confirm-reset" class="btn btn-danger btn-compact" type="button">Yes, Reset Progress</button>
+              <button id="btn-confirm-reset" class="btn btn-danger btn-compact" type="button">Yes, Reset
+                Progress</button>
               <button id="btn-cancel-reset" class="btn btn-secondary btn-compact" type="button">Cancel</button>
             </div>
           </div>
@@ -290,10 +304,14 @@
           <div class="badge">FACILITY ARCHIVE</div>
           <h2>Credits</h2>
           <div class="credits-block">
-            <div class="credit-row"><span class="credit-role">GAME DESIGN &amp; CODE</span><span class="credit-val">Cryo Anemometer Team</span></div>
-            <div class="credit-row"><span class="credit-role">GRAPHICS ENGINE</span><span class="credit-val">HTML5 Canvas 2D + CSS3</span></div>
-            <div class="credit-row"><span class="credit-role">SYNTHESIS &amp; SFX</span><span class="credit-val">Procedural Web Audio API</span></div>
-            <div class="credit-row"><span class="credit-role">PHYSICS &amp; WIND FIELD</span><span class="credit-val">Custom ES6 Simulation</span></div>
+            <div class="credit-row"><span class="credit-role">GAME DESIGN &amp; CODE</span><span class="credit-val">Cryo
+                Anemometer Team</span></div>
+            <div class="credit-row"><span class="credit-role">GRAPHICS ENGINE</span><span class="credit-val">HTML5
+                Canvas 2D + CSS3</span></div>
+            <div class="credit-row"><span class="credit-role">SYNTHESIS &amp; SFX</span><span
+                class="credit-val">Procedural Web Audio API</span></div>
+            <div class="credit-row"><span class="credit-role">PHYSICS &amp; WIND FIELD</span><span
+                class="credit-val">Custom ES6 Simulation</span></div>
           </div>
           <p class="subtitle">Thank you for playing <strong>CRYO ANEMOMETER</strong>.</p>
           <div class="actions">
@@ -419,11 +437,16 @@
             <span id="equip-target-name" class="hud-value">NONE</span>
           </div>
           <div class="equip-btn-group">
-            <button id="btn-eq-rotor-l" class="eq-btn" type="button" title="Rotate Rotor Left (A / Left)">⟲ Rotor L</button>
-            <button id="btn-eq-rotor-r" class="eq-btn" type="button" title="Rotate Rotor Right (D / Right)">⟳ Rotor R</button>
-            <button id="btn-eq-valve-open" class="eq-btn" type="button" title="Open Selected Valve (W / Up)">▲ Open Valve</button>
-            <button id="btn-eq-valve-close" class="eq-btn" type="button" title="Close Selected Valve (S / Down)">▼ Close Valve</button>
-            <button id="btn-eq-interact" class="eq-btn eq-btn-accent" type="button" title="Interact / Toggle Nearby (Space)">⚡ Interact</button>
+            <button id="btn-eq-rotor-l" class="eq-btn" type="button" title="Rotate Rotor Left (A / Left)">⟲ Rotor
+              L</button>
+            <button id="btn-eq-rotor-r" class="eq-btn" type="button" title="Rotate Rotor Right (D / Right)">⟳ Rotor
+              R</button>
+            <button id="btn-eq-valve-open" class="eq-btn" type="button" title="Open Selected Valve (W / Up)">▲ Open
+              Valve</button>
+            <button id="btn-eq-valve-close" class="eq-btn" type="button" title="Close Selected Valve (S / Down)">▼ Close
+              Valve</button>
+            <button id="btn-eq-interact" class="eq-btn eq-btn-accent" type="button"
+              title="Interact / Toggle Nearby (Space)">⚡ Interact</button>
           </div>
         </div>
         <div id="control-hints" class="control-hints">
@@ -460,4 +483,5 @@
   <script defer src="game.js"></script>
   <script defer src="main.js"></script>
 </body>
+
 </html>
