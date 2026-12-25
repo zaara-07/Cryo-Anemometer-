@@ -143,14 +143,10 @@ const LEVEL_DEFINITIONS = [
     backdropTheme: 'underground_tunnel',
     hasSimultaneousObjective: true,
     hasEnergyLimit: true,
-<<<<<<< HEAD
     energyMaxSeconds: 180,
     timeLimitSeconds: 180,
-=======
-    energyMaxSeconds: 135,
     leakDrainRate: 0.35,
     startHint: 'Close BYPASS-A and BYPASS-B to stop the energy leak.',
->>>>>>> 0324080 ( correcting  enery level)
     width: 2120,
     height: 560,
     spawn: { x: 52, y: 420 },
