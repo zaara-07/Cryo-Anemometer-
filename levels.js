@@ -581,12 +581,12 @@ const LEVEL_DEFINITIONS = [
       },
     ],
     rotors: [
-      { id: 'r5a', label: 'ROTOR-1', x: 125, y: 466, rotorAngle: 95, windDirection: 215, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.35, windFluctuationPhase: 0, windStrengthFluctuation: 0.05 },
-      { id: 'r5b', label: 'ROTOR-2', x: 475, y: 241, rotorAngle: 20, windDirection: 150, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.4, windFluctuationPhase: 1.0, windStrengthFluctuation: 0.05 },
-      { id: 'r5c', label: 'ROTOR-3', x: 785, y: 381, rotorAngle: 260, windDirection: 45, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.3, windFluctuationPhase: 2.0, windStrengthFluctuation: 0.05 },
-      { id: 'r5d', label: 'ROTOR-4', x: 1830, y: 371, rotorAngle: 15, windDirection: 230, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.45, windFluctuationPhase: 0.6, windStrengthFluctuation: 0.05 },
-      { id: 'r5e', label: 'ROTOR-5', x: 2260, y: 316, rotorAngle: 145, windDirection: 315, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.35, windFluctuationPhase: 1.7, windStrengthFluctuation: 0.05 },
-      { id: 'r5f', label: 'ROTOR-6', x: 2670, y: 246, rotorAngle: 35, windDirection: 180, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 9, windFluctuationSpeed: 1.5, windFluctuationPhase: 2.5, windStrengthFluctuation: 0.05 },
+      { id: 'r5a', label: 'ROTOR-1', x: 125, y: 466, rotorAngle: 95, windDirection: 215, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 0, windFluctuationSpeed: 1.35, windFluctuationPhase: 0, windStrengthFluctuation: 0 },
+      { id: 'r5b', label: 'ROTOR-2', x: 475, y: 241, rotorAngle: 20, windDirection: 150, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 0, windFluctuationSpeed: 1.4, windFluctuationPhase: 1.0, windStrengthFluctuation: 0 },
+      { id: 'r5c', label: 'ROTOR-3', x: 785, y: 381, rotorAngle: 260, windDirection: 45, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 0, windFluctuationSpeed: 1.3, windFluctuationPhase: 2.0, windStrengthFluctuation: 0 },
+      { id: 'r5d', label: 'ROTOR-4', x: 1830, y: 371, rotorAngle: 15, windDirection: 230, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 0, windFluctuationSpeed: 1.45, windFluctuationPhase: 0.6, windStrengthFluctuation: 0 },
+      { id: 'r5e', label: 'ROTOR-5', x: 2260, y: 316, rotorAngle: 145, windDirection: 315, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 0, windFluctuationSpeed: 1.35, windFluctuationPhase: 1.7, windStrengthFluctuation: 0 },
+      { id: 'r5f', label: 'ROTOR-6', x: 2670, y: 246, rotorAngle: 35, windDirection: 180, windStrength: 1.22, windResistance: 0.15, windFluctuationAmp: 0, windFluctuationSpeed: 1.5, windFluctuationPhase: 2.5, windStrengthFluctuation: 0 },
     ],
     valves: [
       { id: 'v5a', label: 'ADV-1', x: 200, y: 478, openness: 0.36, advanced: true },
@@ -616,9 +616,9 @@ const LEVEL_DEFINITIONS = [
       { x: 1685, y: 165, radius: 48, armCount: 4, angularSpeed: 1.6, cyclic: true, warningDuration: 1.0 },
     ],
     emps: [
-      { x: 560, y: 215, maxRadius: 118, period: 9, minPeriod: 7, periodStep: 0.45, phase: 0.8, warningDuration: 2 },
-      { x: 1375, y: 195, maxRadius: 132, period: 9, minPeriod: 7, periodStep: 0.45, phase: 2.1, warningDuration: 2 },
-      { x: 2040, y: 310, maxRadius: 122, period: 9, minPeriod: 7, periodStep: 0.45, phase: 0.2, warningDuration: 2 },
+      { x: 560, y: 215, maxRadius: 118, period: 15, minPeriod: 15, periodStep: 0, phase: 0.8, warningDuration: 3 },
+      { x: 1375, y: 195, maxRadius: 132, period: 15, minPeriod: 15, periodStep: 0, phase: 2.1, warningDuration: 3 },
+      { x: 2040, y: 310, maxRadius: 122, period: 15, minPeriod: 15, periodStep: 0, phase: 0.2, warningDuration: 3 },
     ],
     rechargePoints: [
       { id: 'rc5a', label: 'RECHARGE-1', x: 902, y: 391, amount: 28, cooldown: 16 },
